@@ -452,6 +452,8 @@ something back to him.
 
 ### Text messages
 
+Use `MessageResult.MessageText` to read the full text of an incoming message. `Command` remains an alias for `MessageText`.
+
 <img src=".github/images/example1.PNG" />
 
 ```csharp
@@ -472,10 +474,9 @@ public class SimpleForm : AutoCleanForm
 
     public override async Task Load(MessageResult message)
     {
-        // message.MessageText will work also, cause it is a string you could manage a lot different scenerios here
         var messageId = message.MessageId;
 
-        switch (message.Command)
+        switch (message.MessageText)
         {
             case "hello":
             case "hi":

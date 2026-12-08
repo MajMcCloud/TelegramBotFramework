@@ -65,7 +65,10 @@ public class MessageResult : ResultBase
         ?? UpdateData?.EditedBusinessMessage?.MessageId
         ?? 0;
 
-    public string Command => UpdateData?.Message?.Text ?? "";
+    /// <summary>
+    ///     Compatibility alias for <see cref="MessageText"/>. Use <see cref="BotCommand"/> for the parsed command.
+    /// </summary>
+    public string Command => MessageText;
 
     public string MessageText => UpdateData?.Message?.Text ?? "";
 
