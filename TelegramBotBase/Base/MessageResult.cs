@@ -92,18 +92,17 @@ public class MessageResult : ResultBase
     public bool IsAction { get; private set; }
 
     /// <summary>
-    ///     Is this a command ? Starts with a slash '/' and a command
+    ///     Whether the incoming text message starts with a Telegram bot command entity.
     /// </summary>
     public bool IsBotCommand { get; private set; }
 
     /// <summary>
-    /// Is this a bot command sent from a group via @BotId ?
+    ///     Whether the leading bot command includes an @bot_username suffix.
     /// </summary>
     public bool IsBotGroupCommand { get; private set; }
 
     /// <summary>
-    ///     Returns a List of all parameters which has been sent with the command itself (i.e. /start 123 456 789 =>
-    ///     123,456,789)
+    ///     The space-separated arguments following the leading bot command entity.
     /// </summary>
     public List<string> BotCommandParameters
     {
@@ -121,7 +120,7 @@ public class MessageResult : ResultBase
     }
 
     /// <summary>
-    ///     Returns just the command (i.e. /start 1 2 3 => /start)
+    ///     The leading bot command text without the @bot_username suffix, or <see langword="null"/> if absent.
     /// </summary>
     public string BotCommand { get; private set; }
 

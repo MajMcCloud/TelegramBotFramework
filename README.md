@@ -396,7 +396,13 @@ Other changes to check:
 
 Using BotFather you can add *Commands* to your bot. The user will see them as popups in a dialog.
 Before starting (and later, for sure), you could add them to your BotBase.
-If the message contains a command, a special *event handler* will get raised.
+
+The framework recognizes a Telegram bot command entity at the start of an incoming text message (`Update.Message`).
+`MessageResult.IsBotCommand` identifies that case, and `MessageResult.BotCommand` gives the command name without the
+`@bot_username` suffix. The `BotCommand` event is raised when that command is registered with the bot.
+
+`hello /start` is handled as ordinary text. If a message contains `/start /help`, the framework considers only
+`/start` for dispatch and passes `/help` as an argument.
 
 Below we have 4 commands.
 
