@@ -10,6 +10,8 @@ namespace TelegramBotBase.Base;
 
 public class MessageResult : ResultBase
 {
+    private int _botCommandLength;
+
     public MessageResult(Update update)
     {
         UpdateData = update;
@@ -21,22 +23,23 @@ public class MessageResult : ResultBase
     {
         IsAction = UpdateData.CallbackQuery != null;
 
-        if (Message == null)
+        var message = UpdateData.Message;
+        var text = message?.Text;
+        if (string.IsNullOrEmpty(text) || text[0] != '/')
             return;
 
-        IsBotCommand = Message.Entities?.Any(a => a.Type == MessageEntityType.BotCommand) ?? false;
-
-        if (!IsBotCommand)
+        var commandEntity = message.Entities?.FirstOrDefault(entity => entity.Type == MessageEntityType.BotCommand &&
+                                                                       entity.Offset == 0);
+        if (commandEntity == null || commandEntity.Length < 2 || commandEntity.Length > text.Length)
             return;
 
-        BotCommand = MessageText.Split(' ')[0];
+        _botCommandLength = commandEntity.Length;
+        var command = text.Substring(0, _botCommandLength);
+        var botNameSeparator = command.LastIndexOf('@');
 
-        IsBotGroupCommand = BotCommand.Contains("@");
-
-        if (IsBotGroupCommand)
-        {
-            BotCommand = BotCommand.Substring(0, BotCommand.LastIndexOf('@'));
-        }
+        IsBotCommand = true;
+        IsBotGroupCommand = botNameSeparator >= 0;
+        BotCommand = IsBotGroupCommand ? command.Substring(0, botNameSeparator) : command;
     }
 
     public Update UpdateData { get; private set; }
@@ -106,13 +109,14 @@ public class MessageResult : ResultBase
     {
         get
         {
-            if (!IsBotCommand)
+            var text = MessageText;
+            if (!IsBotCommand || text.Length <= _botCommandLength)
             {
                 return new List<string>();
             }
 
-            //Split by empty space and skip first entry (command itself), return as list
-            return MessageText.Split(' ').Skip(1).ToList();
+            var argumentsStart = char.IsWhiteSpace(text[_botCommandLength]) ? _botCommandLength + 1 : _botCommandLength;
+            return text.Substring(argumentsStart).Split(' ').ToList();
         }
     }
 
