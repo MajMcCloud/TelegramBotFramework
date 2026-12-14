@@ -174,11 +174,7 @@ namespace TelegramBotBase.States.Converter
             else
             {
 
-#if NETCOREAPP3_1
-                return JsonSerializer.Deserialize(element.ToString(), typeof(object), options);
-#else
                 return element.Deserialize<object>(options);
-#endif
 
             }
         }

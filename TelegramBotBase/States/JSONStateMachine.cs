@@ -5,14 +5,28 @@ using TelegramBotBase.Args;
 using TelegramBotBase.Base;
 using TelegramBotBase.Form;
 using TelegramBotBase.Interfaces;
+using TelegramBotBase.States.Converter;
 
 namespace TelegramBotBase.States;
 
 /// <summary>
-///     Is used for all complex data types. Use if other default machines are not working.
+///     Stores session state in JSON. Existing SimpleJSON files keep their original format when saved.
 /// </summary>
 public class JsonStateMachine : IStateMachine
 {
+    private static readonly JsonSerializerOptions TypedJsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonTypeConverter() }
+    };
+
+    internal static readonly JsonSerializerOptions SimpleJsonOptions = new()
+    {
+        WriteIndented = true,
+        Converters = { new DictionaryObjectJsonConverter(), new JsonTypeConverter() }
+    };
+
     /// <summary>
     ///     Will initialize the state machine.
     /// </summary>
@@ -44,64 +58,86 @@ public class JsonStateMachine : IStateMachine
 
     public StateContainer LoadFormStates()
     {
-        try
+        using var document = ReadStateFile(FilePath);
+        if (document == null)
         {
-            var content = File.ReadAllText(FilePath);
-
-            var options = new JsonSerializerOptions
-            {
-                Converters = {
-                    new Converter.JsonTypeConverter(),
-                    //new Converter.DictionaryObjectJsonConverter(),
-                    
-                },
-                PropertyNameCaseInsensitive = true
-            };
-
-            var obj = JsonSerializer.Deserialize<object>(content, options) ;
-            var sc = obj as StateContainer;
-
-            return sc;
-        }
-        catch
-        {
-            
+            return new StateContainer();
         }
 
-        return new StateContainer();
+        var root = document.RootElement;
+        var states = UsesSimpleJson(root)
+            ? JsonSerializer.Deserialize<StateContainer>(root.GetRawText(), SimpleJsonOptions)
+            : JsonSerializer.Deserialize<object>(root.GetRawText(), TypedJsonOptions) as StateContainer;
+
+        return states?.States == null
+            ? throw new JsonException("The state file does not contain a session list.")
+            : states;
     }
 
     public void SaveFormStates(SaveStatesEventArgs e)
     {
-        if (File.Exists(FilePath))
+        var path = Path.GetFullPath(FilePath);
+        using var document = ReadStateFile(path);
+        if (document != null && !Overwrite)
         {
-            if (!Overwrite)
-            {
-                throw new Exception("File exists already.");
-            }
-
-            File.Delete(FilePath);
+            throw new IOException("The session state file already exists.");
         }
 
+        if (e.States?.States == null)
+        {
+            throw new ArgumentException("Session states must contain a session list.", nameof(e));
+        }
+
+        var simpleJson = document != null && UsesSimpleJson(document.RootElement);
+        var content = simpleJson
+            ? JsonSerializer.SerializeToUtf8Bytes(e.States, SimpleJsonOptions)
+            : JsonSerializer.SerializeToUtf8Bytes<object>(e.States, TypedJsonOptions);
+
+        var temporaryPath = Path.Combine(Path.GetDirectoryName(path), $".telegrambotbase-{Guid.NewGuid():N}.tmp");
         try
         {
-            var options = new JsonSerializerOptions
+            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write))
             {
-                WriteIndented = true,
-                Converters = {
-                    new Converter.JsonTypeConverter(),
-                },
-                 PropertyNameCaseInsensitive = true
-            };
+                stream.Write(content, 0, content.Length);
+                stream.Flush(flushToDisk: true);
+            }
 
-            var content = JsonSerializer.Serialize<object>(e.States, options);
-
-            File.WriteAllText(FilePath, content);
+            File.Move(temporaryPath, path, Overwrite);
         }
-        catch
+        finally
         {
-
-
+            File.Delete(temporaryPath);
         }
+    }
+
+    private static JsonDocument ReadStateFile(string path)
+    {
+        try
+        {
+            return JsonDocument.Parse(File.ReadAllText(path));
+        }
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private static bool UsesSimpleJson(JsonElement root)
+    {
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(nameof(StateContainer.States), out var states))
+        {
+            if (!root.TryGetProperty("$type", out var type) && states.ValueKind == JsonValueKind.Array)
+            {
+                return true;
+            }
+
+            if (type.ValueKind == JsonValueKind.String && Type.GetType(type.GetString()) == typeof(StateContainer)
+                && states.ValueKind == JsonValueKind.Object)
+            {
+                return false;
+            }
+        }
+
+        throw new JsonException("The state file does not contain a TelegramBotBase session container.");
     }
 }
