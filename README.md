@@ -115,6 +115,9 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
 
 ## Quick start
 
+TelegramBotBase and its extensions target .NET 10. Use the .NET 10 SDK to build
+the framework, examples, and tests from source.
+
 First of all, create a new empty dotnet console project and paste some code:
 
 ```csharp
