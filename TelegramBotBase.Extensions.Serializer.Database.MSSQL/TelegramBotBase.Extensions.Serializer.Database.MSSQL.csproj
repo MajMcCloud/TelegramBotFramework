@@ -20,7 +20,6 @@
         <!-- Require patched PKCS when SqlClient selects its .NET 9 assets. -->
         <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-        <PackageReference Include="System.Text.Json" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>

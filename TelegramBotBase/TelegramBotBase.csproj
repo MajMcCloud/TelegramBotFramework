@@ -8,7 +8,7 @@
         <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
         <PackageProjectUrl>https://github.com/MajMcCloud/TelegramBotFramework</PackageProjectUrl>
         <RepositoryUrl>https://github.com/MajMcCloud/TelegramBotFramework</RepositoryUrl>
-        <PackageReleaseNotes>- Dependency update. Removing .Net Framework target and replacing with .Net Standard 2.0</PackageReleaseNotes>
+        <PackageReleaseNotes>Targets .NET 10 and includes the options builder, webhook receiving, session eviction and lazy restoration, priority request dispatching, and Telegram command-entity parsing. The JSON serializer reads and writes existing SimpleJSON state files in their original format.</PackageReleaseNotes>
         <Configurations>Debug;Release;</Configurations>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
