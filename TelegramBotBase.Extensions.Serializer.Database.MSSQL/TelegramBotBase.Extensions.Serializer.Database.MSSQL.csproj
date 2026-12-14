@@ -17,11 +17,11 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.1" />
-        <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.203">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
+        <!-- Require patched PKCS packages across the SqlClient dependency groups. -->
+        <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+        <PackageReference Update="System.Security.Cryptography.Pkcs" Version="9.0.21" Condition="'$(TargetFramework)' == 'net9'" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+        <PackageReference Include="System.Text.Json" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>
