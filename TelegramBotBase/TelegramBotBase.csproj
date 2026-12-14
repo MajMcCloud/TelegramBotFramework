@@ -58,7 +58,7 @@
 
 
     <ItemGroup>
-        <PackageReference Include="Telegram.Bot" Version="22.10.2.1" />
+        <PackageReference Include="Telegram.Bot" Version="22.10.5.2" />
     </ItemGroup>
 
 
