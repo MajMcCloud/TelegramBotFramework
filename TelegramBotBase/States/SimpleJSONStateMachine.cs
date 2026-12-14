@@ -12,7 +12,7 @@ namespace TelegramBotBase.States;
 ///     Is used for simple object structures like classes, lists or basic datatypes without generics and other compiler
 ///     based data types.
 /// </summary>
-[Obsolete("Use SimpleJsonStateMachine instead.")]
+[Obsolete("Use JsonStateMachine instead. It can read and write existing SimpleJSON state files.")]
 public class SimpleJsonStateMachine : IStateMachine
 {
     /// <summary>
@@ -50,16 +50,7 @@ public class SimpleJsonStateMachine : IStateMachine
         {
             var content = File.ReadAllText(FilePath);
 
-            var options = new JsonSerializerOptions
-            {
-                Converters = {
-                    new Converter.DictionaryObjectJsonConverter(),
-                    new Converter.JsonTypeConverter()
-                }
-            };
-
-            var sc = JsonSerializer.Deserialize<StateContainer>(content, options);
-
+            var sc = JsonSerializer.Deserialize<StateContainer>(content, JsonStateMachine.SimpleJsonOptions);
             return sc;
         }
         catch
@@ -83,16 +74,7 @@ public class SimpleJsonStateMachine : IStateMachine
 
         try
         {
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Converters = {
-                    new Converter.DictionaryObjectJsonConverter(),
-                    new Converter.JsonTypeConverter()
-                }
-            };
-
-            var content = JsonSerializer.Serialize(e.States, options);
+            var content = JsonSerializer.Serialize(e.States, JsonStateMachine.SimpleJsonOptions);
 
             File.WriteAllText(FilePath, content);
         }

@@ -367,7 +367,8 @@ Configuration methods return `IBotBaseBuilder` and can be called in any order. U
 | `.DefaultCommands()`                                                    | unchanged                                                                              |
 | `.CustomCommands(a => ...)`                                             | unchanged, the list passed to the delegate is empty                                    |
 | `.NoSerialization()`                                                    | remove                                                                                 |
-| `.UseSerialization(...)`, `.UseJSON(...)`, `.UseSimpleJSON(...)`, `.UseXML(...)` | unchanged                                                                     |
+| `.UseSerialization(...)`, `.UseJSON(...)`, `.UseXML(...)`                       | unchanged                                                                     |
+| `.UseSimpleJSON(...)`                                                   | `.UseJSON(...)` with the same path and fallback form                           |
 | `.UseSqlDatabase(...)`, `.UsePostgreSqlDatabase(...)`, `.UseNewtonsoftJson(...)` | same calls, now extend and return `IBotBaseBuilder`                           |
 | `.DefaultLanguage()`                                                    | remove                                                                                 |
 | `.UseEnglish()`, `.UseGerman()`, `.UsePersian()`, `.UseRussian()`, `.UseUkrainian()`, `.UseBelarusian()` | unchanged, the language is set in `Build()`           |
@@ -1178,8 +1179,8 @@ the important session data in a reusable structure like JSON or XML.
 Is easy to use and useful for simple structures like basic datatypes. Won't work for complex ones like generics.
 
 > **Note:**  
-> `SimpleJSONStateMachine` only supports simple/basic datatypes. For complex types (e.g. generics or objects that
-> require type information), use [`JSONStateMachine`](#jsonstatemachine) or [`XMLStateMachine`](#xmlstatemachine) instead.
+> `SimpleJsonStateMachine` is deprecated. [`JsonStateMachine`](#jsonstatemachine) reads and writes existing
+> SimpleJSON state files in their original format.
 
 ```csharp
 var bot = BotBaseBuilder.Create("{YOUR API KEY}")

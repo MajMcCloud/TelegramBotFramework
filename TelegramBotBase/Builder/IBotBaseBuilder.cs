@@ -155,7 +155,7 @@ public interface IBotBaseBuilder
     IBotBaseBuilder UseSerialization(IStateMachine machine);
 
     /// <summary>
-    ///     Uses the application runtime path to load and write a states.json file.
+    ///     Loads and writes states.json in the current working directory. Existing SimpleJSON files retain their format.
     /// </summary>
     /// <seealso href="https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson/">
     ///     For the legacy version use the UseNewtonsoftJson method of
@@ -164,7 +164,7 @@ public interface IBotBaseBuilder
     IBotBaseBuilder UseJSON(Type fallbackForm = null);
 
     /// <summary>
-    ///     Uses the given path to load and write a states.json file.
+    ///     Loads and writes a state file at the given path. Existing SimpleJSON files retain their format.
     /// </summary>
     /// <seealso href="https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson/">
     ///     For the legacy version use the UseNewtonsoftJson method of
@@ -175,13 +175,13 @@ public interface IBotBaseBuilder
     /// <summary>
     ///     Uses the application runtime path to load and write a states.json file.
     /// </summary>
-    [Obsolete("Use UseJSON instead.")]
+    [Obsolete("Use UseJSON instead. It can read and write existing SimpleJSON state files.")]
     IBotBaseBuilder UseSimpleJSON(Type fallbackForm = null);
 
     /// <summary>
     ///     Uses the given path to load and write a states.json file.
     /// </summary>
-    [Obsolete("Use UseJSON instead.")]
+    [Obsolete("Use UseJSON instead. It can read and write existing SimpleJSON state files.")]
     IBotBaseBuilder UseSimpleJSON(string path, Type fallbackForm = null);
 
     /// <summary>
