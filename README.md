@@ -73,7 +73,6 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
   * [GroupForm](#group-form)
 - [State Machine and Session Serialization (v3.0.0)](#statemachine-and-sessions)
   * [StateMachines](#statemachines)
-    * [SimpleJSONStateMachine](#simplejsonstatemachine)
     * [JSONStateMachine](#jsonstatemachine)
     * [XMLStateMachine](#xmlstatemachine)
   * [Interfaces](#interfaces)
@@ -393,6 +392,11 @@ Other changes to check:
   that caused them: an invalid proxy address, an invalid API key, invalid session limits.
 - A builder creates one bot, a second `Build()` call throws an `InvalidOperationException`.
 - The request dispatcher always uses the same `MessageClient` as the bot, also with `UseThreadPool()`.
+- Replace `Device.Api(...)` with `Device.Dispatch(...)` and `Device.KickUser(...)` with `Device.BanUser(...)`.
+- Configure retries with `RequestDispatcherSettings.MaxRetryAttempts` in place of `ESettings.MaxNumberOfRetries`
+  and `DeviceSession.MaxNumberOfRetries`.
+- Replace `Sessions.EndSession(...)` with `await Sessions.EndSessionAsync(...)`.
+- Replace `SimpleJsonStateMachine` with `JsonStateMachine`. Existing SimpleJSON files retain their format.
 
 ## Features
 
@@ -1174,31 +1178,13 @@ For this, we have some structures which fit into the current environment.
 
 ### Statemachines
 
-There are actually 3 types of example state machines you could use. A state machine is a kind of serializer which saves
+There are two built-in state machines you could use. A state machine is a kind of serializer which saves
 the important session data in a reusable structure like JSON or XML.
-
-#### SimpleJSONStateMachine
-
-Is easy to use and useful for simple structures like basic datatypes. Won't work for complex ones like generics.
-
-> **Note:**  
-> `SimpleJsonStateMachine` is deprecated. [`JsonStateMachine`](#jsonstatemachine) reads and writes existing
-> SimpleJSON state files in their original format.
-
-```csharp
-var bot = BotBaseBuilder.Create("{YOUR API KEY}")
-    .WithStartForm<StartForm>()
-    .UseSimpleJSON(AppContext.BaseDirectory + "config\\states.json")
-    .UseEnglish()
-    .Build();
-
-await bot.Start();
-```
 
 #### JSONStateMachine
 
 It is easy to use too, but it works for complex datatypes, because it saves their namespaces and additional type info
-into the JSON file.
+into the JSON file. Existing SimpleJSON state files are read and written in their original format.
 
 ```csharp
 var bot = BotBaseBuilder.Create("{YOUR API KEY}")
@@ -1760,7 +1746,7 @@ await Device.Dispatch(c => c.SendPoll(Device.DeviceId, "Lunch?", options), prior
 
 ### Calling Telegram API Methods
 
-Besides the framework's own `DeviceSession` methods, every request method of the `Telegram.Bot` client is available
+Besides the framework's own `DeviceSession` methods, supported, non-obsolete request methods of the `Telegram.Bot` client are available
 as an extension method. They are generated at compile time from the referenced `Telegram.Bot` version, route through
 the request dispatcher (throttling, `HTTP 429` retry and priority), and take an optional `priority` as their last
 parameter. They live in the `TelegramBotBase` namespace, so add `using TelegramBotBase;` if your code is outside it.

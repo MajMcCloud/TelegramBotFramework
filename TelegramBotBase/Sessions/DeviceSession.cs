@@ -6,7 +6,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Telegram.Bot;
-using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
@@ -73,16 +72,6 @@ public class DeviceSession : IDeviceSession
     ///     Returns if the messages is posted within a channel.
     /// </summary>
     public bool IsChannel => LastMessage != null && LastMessage.Chat.Type == ChatType.Channel;
-
-    #region "Static"
-
-    /// <summary>
-    ///     Indicates the maximum number of times a request that received error
-    ///     429 will be sent again after a timeout until it receives code 200 or an error code not equal to 429.
-    /// </summary>
-    public static uint MaxNumberOfRetries { get; set; }
-
-    #endregion "Static"
 
     /// <summary>
     ///     Device or chat id
@@ -768,74 +757,6 @@ public class DeviceSession : IDeviceSession
         return call(Client.TelegramClient);
     }
 
-    /// <summary>
-    ///     Executes an asynchronous call against the underlying Telegram bot client, retrying on rate-limit (429) errors
-    /// </summary>
-    /// <typeparam name="T">The return type of the call</typeparam>
-    /// <param name="call">A function that invokes an asynchronous operation on the Telegram bot client</param>
-    /// <returns>A task whose result contains the value returned by the call, or the default value of <typeparamref name="T"/> if the maximum number of retries is exceeded</returns>
-    [Obsolete("Use this.Dispatch instead")]
-    public async Task<T> Api<T>(Func<ITelegramBotClient, Task<T>> call)
-    {
-        var numberOfTries = 0;
-        while (numberOfTries < MaxNumberOfRetries)
-        {
-            try
-            {
-                return await call(Client.TelegramClient);
-            }
-            catch (ApiRequestException ex)
-            {
-                if (ex.ErrorCode != 429)
-                {
-                    throw;
-                }
-
-                if (ex.Parameters != null && ex.Parameters.RetryAfter != null)
-                {
-                    await Task.Delay(ex.Parameters.RetryAfter.Value * 1000);
-                }
-
-                numberOfTries++;
-            }
-        }
-
-        return default;
-    }
-
-    /// <summary>
-    ///     Executes an asynchronous call against the underlying Telegram bot client, retrying on rate-limit (429) errors
-    /// </summary>
-    /// <param name="call">A function that invokes an asynchronous operation on the Telegram bot client</param>
-    /// <returns>A task that represents the asynchronous operation</returns>
-    [Obsolete("Use this.Dispatch field instead")]
-    public async Task Api(Func<ITelegramBotClient, Task> call)
-    {
-        var numberOfTries = 0;
-        while (numberOfTries < MaxNumberOfRetries)
-        {
-            try
-            {
-                await call(Client.TelegramClient);
-                return;
-            }
-            catch (ApiRequestException ex)
-            {
-                if (ex.ErrorCode != 429)
-                {
-                    throw;
-                }
-
-                if (ex.Parameters != null && ex.Parameters.RetryAfter != null)
-                {
-                    await Task.Delay(ex.Parameters.RetryAfter.Value * 1000);
-                }
-
-                numberOfTries++;
-            }
-        }
-    }
-
     #region "Users"
 
     /// <summary>
@@ -867,12 +788,6 @@ public class DeviceSession : IDeviceSession
     public virtual async Task<ChatMember> GetChatUser(long userId, RequestPriority priority = RequestPriority.Normal)
     {
         return await this.Dispatch(a => a.GetChatMember(DeviceId, userId), priority: priority);
-    }
-
-    [Obsolete("User BanUser instead.")]
-    public virtual async Task KickUser(long userId, DateTime until = default)
-    {
-        await this.Dispatch(a => a.BanChatMember(DeviceId, userId, until));
     }
 
     /// <summary>

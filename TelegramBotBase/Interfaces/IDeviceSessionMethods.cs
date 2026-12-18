@@ -134,10 +134,6 @@ namespace TelegramBotBase.Interfaces
 
         event EventHandler<MessageDeletedEventArgs> MessageDeleted;
 
-        Task Api(Func<ITelegramBotClient, Task> call);
-
-        Task<T> Api<T>(Func<ITelegramBotClient, Task<T>> call);
-
         T Raw<T>(Func<ITelegramBotClient, T> call);
 
     }

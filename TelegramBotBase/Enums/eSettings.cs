@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace TelegramBotBase.Enums;
+﻿namespace TelegramBotBase.Enums;
 
 public enum ESettings
 {
@@ -26,14 +24,6 @@ public enum ESettings
     ///     Does stick to the console event handler and saves all sessions on exit.
     /// </summary>
     SaveSessionsOnConsoleExit = 4,
-
-
-    /// <summary>
-    ///     Indicates the maximum number of times a request that received error
-    ///     429 will be sent again after a timeout until it receives code 200 or an error code not equal to 429.
-    /// </summary>
-    [Obsolete("Use request dispatcher settings instead.")]
-    MaxNumberOfRetries = 5,
 
 
     /// <summary>

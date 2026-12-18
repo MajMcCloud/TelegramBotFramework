@@ -54,8 +54,12 @@ public sealed class JsonStateMachineTests : IDisposable
         privateChat.Values["count"] = 8;
         bot.StateMachine.SaveFormStates(new SaveStatesEventArgs(states));
 
-        // The original serializer can still read the updated file.
-        Assert.Equal(8, ReadWithSimpleJson().States[0].Values["count"]);
+        // The updated file retains the original SimpleJSON structure and plain state values.
+        using var document = JsonDocument.Parse(File.ReadAllText(StatePath));
+        Assert.False(document.RootElement.TryGetProperty("$type", out _));
+        var savedStates = document.RootElement.GetProperty("States");
+        Assert.Equal(8, savedStates[0].GetProperty("Values").GetProperty("count").GetInt32());
+        Assert.Equal(-456, savedStates[1].GetProperty("DeviceId").GetInt64());
         Assert.Equal(8, new JsonStateMachine(StatePath).LoadFormStates().States[0].Values["count"]);
     }
 
@@ -106,13 +110,6 @@ public sealed class JsonStateMachineTests : IDisposable
         Assert.Throws<NotSupportedException>(() => machine.SaveFormStates(new SaveStatesEventArgs(states)));
         Assert.Equal(LegacyStates, File.ReadAllText(StatePath));
         Assert.Single(_directory.GetFiles());
-    }
-
-    private StateContainer ReadWithSimpleJson()
-    {
-#pragma warning disable CS0618
-        return new SimpleJsonStateMachine(StatePath).LoadFormStates();
-#pragma warning restore CS0618
     }
 
     public void Dispose()

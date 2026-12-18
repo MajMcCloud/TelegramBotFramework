@@ -173,18 +173,6 @@ public interface IBotBaseBuilder
     IBotBaseBuilder UseJSON(string path, Type fallbackForm = null);
 
     /// <summary>
-    ///     Uses the application runtime path to load and write a states.json file.
-    /// </summary>
-    [Obsolete("Use UseJSON instead. It can read and write existing SimpleJSON state files.")]
-    IBotBaseBuilder UseSimpleJSON(Type fallbackForm = null);
-
-    /// <summary>
-    ///     Uses the given path to load and write a states.json file.
-    /// </summary>
-    [Obsolete("Use UseJSON instead. It can read and write existing SimpleJSON state files.")]
-    IBotBaseBuilder UseSimpleJSON(string path, Type fallbackForm = null);
-
-    /// <summary>
     ///     Uses the application runtime path to load and write a states.xml file.
     /// </summary>
     IBotBaseBuilder UseXML(Type fallbackForm = null);
