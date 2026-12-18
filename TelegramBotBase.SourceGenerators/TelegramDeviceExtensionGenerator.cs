@@ -10,7 +10,7 @@ using TelegramBotBase.SourceGenerators;
 namespace TelegramBotBase
 {
     /// <summary>
-    /// Wraps every Telegram.Bot client method so it goes through the request dispatcher
+    /// Wraps supported, non-obsolete Telegram.Bot client methods so it goes through the request dispatcher
     /// (throttling, 429 retry and priority):
     /// <list type="bullet">
     /// <item>Chat methods (a <c>chatId</c> parameter) become <c>IDeviceSession</c> extensions, with <c>chatId</c> = <c>DeviceId</c></item>
@@ -105,6 +105,9 @@ namespace TelegramBotBase
                     continue;
 
                 if (Excluded.Contains(method.Name) || ReturnStatement(method) == null)
+                    continue;
+
+                if (method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.ObsoleteAttribute"))
                     continue;
 
                 var chatId = method.Parameters.FirstOrDefault(p => p.Name == "chatId");
@@ -248,9 +251,6 @@ namespace TelegramBotBase
 
             if (target == Target.DeviceUser)
                 sb.AppendLine("    /// <exception cref=\"InvalidOperationException\">Thrown when the device is a group or channel, since its id is not a user id</exception>");
-
-            if (method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.ObsoleteAttribute"))
-                sb.AppendLine("    [Obsolete]");
 
             sb.AppendLine($"    public static async {method.ReturnType.ToDisplayString()} {method.Name}({string.Join(", ", parameters)})");
             sb.AppendLine("    {");

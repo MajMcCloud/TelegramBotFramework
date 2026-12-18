@@ -32,16 +32,12 @@ public class SessionLifecycleTests
     }
 
     [Fact]
-    public async Task GetSession_And_EndSession_ForUnknownDevice_DoNothing()
+    public async Task GetSession_And_EndSessionAsync_ForUnknownDevice_DoNothing()
     {
         var bot = TestBot.Create();
 
         Assert.Null(bot.Sessions.GetSession(42));
         Assert.False(await bot.Sessions.EndSessionAsync(42));
-
-#pragma warning disable CS0618
-        bot.Sessions.EndSession(42);
-#pragma warning restore CS0618
 
         Assert.Empty(bot.Ended);
     }

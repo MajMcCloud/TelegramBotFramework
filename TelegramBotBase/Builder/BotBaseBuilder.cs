@@ -319,20 +319,6 @@ public sealed class BotBaseBuilder : IBotBaseBuilder
         return UseSerialization(new JsonStateMachine(path, fallbackForm));
     }
 
-    /// <inheritdoc cref="IBotBaseBuilder.UseSimpleJSON(Type)" />
-    [Obsolete("Use UseJSON instead. It can read and write existing SimpleJSON state files.")]
-    public IBotBaseBuilder UseSimpleJSON(Type fallbackForm = null)
-    {
-        return UseSimpleJSON(Path.Combine(Directory.GetCurrentDirectory(), "states.json"), fallbackForm);
-    }
-
-    /// <inheritdoc cref="IBotBaseBuilder.UseSimpleJSON(string, Type)" />
-    [Obsolete("Use UseJSON instead. It can read and write existing SimpleJSON state files.")]
-    public IBotBaseBuilder UseSimpleJSON(string path, Type fallbackForm = null)
-    {
-        return UseSerialization(new SimpleJsonStateMachine(path, fallbackForm));
-    }
-
     /// <inheritdoc cref="IBotBaseBuilder.UseXML(Type)" />
     public IBotBaseBuilder UseXML(Type fallbackForm = null)
     {

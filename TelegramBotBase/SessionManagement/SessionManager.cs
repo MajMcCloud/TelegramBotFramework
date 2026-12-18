@@ -290,16 +290,6 @@ public partial class SessionManager
     }
 
     /// <summary>
-    ///     End session. Does nothing if there is no session for this device.
-    /// </summary>
-    /// <param name="deviceId"></param>
-    [Obsolete("Use EndSessionAsync instead.")]
-    public void EndSession(long deviceId)
-    {
-        EndSessionAsync(deviceId).GetAwaiter().GetResult();
-    }
-
-    /// <summary>
     ///     Ends the session of the device: removes it from the session list, raises <see cref="BotBase.SessionEnds" />,
     ///     closes the active form (<c>OnClosed</c>) and disposes all forms of the session including their dependency
     ///     injection scopes. If the session is in use right now (e.g. called from within a form of this session),

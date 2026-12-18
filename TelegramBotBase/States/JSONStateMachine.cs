@@ -21,7 +21,7 @@ public class JsonStateMachine : IStateMachine
         Converters = { new JsonTypeConverter() }
     };
 
-    internal static readonly JsonSerializerOptions SimpleJsonOptions = new()
+    private static readonly JsonSerializerOptions SimpleJsonOptions = new()
     {
         WriteIndented = true,
         Converters = { new DictionaryObjectJsonConverter(), new JsonTypeConverter() }
