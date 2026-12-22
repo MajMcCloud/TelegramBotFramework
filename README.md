@@ -99,6 +99,7 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
   * [Request Priority](#request-priority)
   * [Calling Telegram API Methods](#calling-telegram-api-methods)
   * [Creating a Custom Dispatcher](#creating-a-custom-dispatcher)
+- [Large file uploads through a local Bot API server](#large-file-uploads-through-a-local-bot-api-server)
 - [Action Manager (Extension)](#action-manager)
 - [Extensions](#extensions)
   * [TelegramBotBase.Extensions.Images](#telegrambotbaseextensionsimages)
@@ -1871,6 +1872,35 @@ You can also pass a pre-built dispatcher instance directly instead of a factory:
 ```csharp
 .UseCustomRequestDispatcher(myDispatcherInstance)
 ```
+
+---
+
+## Large file uploads through a local Bot API server
+
+Telegram's hosted Bot API caps document uploads at 50 MB. A self-hosted Bot API server started with `--local` raises that limit to 2,000 MB ([Telegram's own guidance](https://core.telegram.org/bots/api#using-a-local-bot-api-server)).
+
+The framework needs no code changes for this. `TelegramBotBase/Builder/NetworkingOptions.cs` exposes `UseBotClient`, and `ConfigureNetworking` on the builder takes that client, so pointing the bot at a private endpoint is a configuration decision:
+
+```csharp
+var client = new TelegramBotClient(
+    new TelegramBotClientOptions(botToken, "http://127.0.0.1:8081"));
+
+// On the existing bot builder
+builder.ConfigureNetworking(options => options.UseBotClient(client));
+```
+
+`TelegramBotClientOptions` accepts a base URL as its second argument in Telegram.Bot 22.10.5.2, the version the framework pins. `Device.SendDocument(...)` then uploads through that endpoint using `InputFile.FromStream`, the same call it makes against the cloud API.
+
+Measured behavior from [issue #99](https://github.com/MajMcCloud/TelegramBotFramework/issues/99), reproduced against a real self-hosted server in `--local` mode with a test bot on this repository:
+
+| Document size | Cloud Bot API | Local Bot API |
+| --- | --- | --- |
+| 1 KiB | Success | Success |
+| 51 MiB | HTTP 413 (Request Entity Too Large) | Success |
+
+Before switching a bot to a local endpoint, Telegram requires calling `logOut` through the cloud API first, and that token cannot log in to the cloud API again for 10 minutes ([logOut behavior](https://core.telegram.org/bots/api#logout)). The server runs in Docker with `TELEGRAM_LOCAL=1`, a Telegram application API ID and hash, and its port bound to a private interface — see the [telegram-bot-api setup guide](https://github.com/tdlib/telegram-bot-api#usage).
+
+Two things stay open on the inbound side. In `--local` mode `getFile` returns an absolute path on the server rather than a downloadable URL, so a bot running in a separate container needs a read-only shared volume to reach the file. The webhook receiver also requires HTTPS, so a private HTTP endpoint is not usable there without a configuration change.
 
 ---
 
