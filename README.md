@@ -1,4 +1,14 @@
+
+<p align="center">
+
+<img src=".github/images/nuget-icon.png?raw=true" />
+
+</p>
+
+
 # .NET Telegram Bot Framework - Context based addon
+
+![Telegram Bot Framework – Build stateful bots with C# and .NET](.github/images/banner-telegrambotbase.png?raw=true)
 
 [![NuGet version (TelegramBotBase)](https://img.shields.io/nuget/vpre/TelegramBotBase.svg?style=flat-square)](https://www.nuget.org/packages/TelegramBotBase/)
 [![Telegram chat](https://img.shields.io/badge/Support_Chat-Telegram-blue.svg?style=flat-square)](https://www.t.me/tgbotbase)
