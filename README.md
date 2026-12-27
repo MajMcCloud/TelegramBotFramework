@@ -56,6 +56,8 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
   * [Migrating from the stage builder](#migrating-from-the-stage-builder)
 - [Features](#features)
   * [System calls & bot commands](#system-calls--bot-commands)
+  * [FormBase lifecycle](#formbase-lifecycle)
+  * [FormBase events and overrides](#formbase-events-and-overrides)
   * [Text messages handling](#text-messages)
   * [Buttons](#buttons)
   * [Custom controls](#custom-controls)
@@ -161,11 +163,7 @@ The `BotBase` class will manage a lot of things for you, like bot commands, acti
 `StartForm` is your first form which every user will get internally redirected to, *just like a start page*.
 It needs to be a subclass of `FormBase` you will find in namespace `TelegramBotBase.Form`
 
-Every `Form` has some events which will get raised at specific times.
-In every form, you are able to get notes about
-the *Remote Device*,
-like ChatId and other stuff your carrying.
-From there you build up your bots:
+Subscribe to [form lifecycle events](#formbase-lifecycle) in the constructor. Override message handlers such as `Load` to respond to updates in the current chat via `Device`.
 
 ```csharp
 public class Start : FormBase
@@ -179,22 +177,22 @@ public class Start : FormBase
         Closed += Start_Closed;
     }
 
-    // Gets invoked on initialization, before navigation
-    private async Task Start_Init(object sender, Args.InitEventArgs e)
+    // Read navigation arguments from e.Args before Opened runs.
+    private async Task Start_Init(object sender, TelegramBotBase.Args.InitEventArgs e)
     {
     }
 
-    // Gets invoked after opened
+    // Show an initial prompt when the form opens.
     private async Task Start_Opened(object sender, EventArgs e)
     {
     }
 
-    // Gets invoked after form has been closed
+    // Release resources while Device is still available.
     private async Task Start_Closed(object sender, EventArgs e)
     {
     }
 
-    // Gets invoked during Navigation to this form
+    // The default message loop calls PreLoad before LoadControls and Load.
     public override async Task PreLoad(MessageResult message)
     {
     }
@@ -484,8 +482,55 @@ await bot.UploadBotCommands();
 await bot.Start();
 ```
 
-On every input the user is sending back to the bot, the `Action` event gets raised. So here we could manage to send
-something back to him.
+The default message loop checks for registered bot commands before calling the form. If the command handler sets `en.Handled = true`, the loop returns without passing the command to `Load`.
+
+### FormBase lifecycle
+
+Use `Opened` to greet the user when a form opens, `Load` to handle text replies, and `Action` for button callbacks that controls have not handled. A user can send several messages without opening the form again.
+
+![Init and Opened prepare the form. Updates run through the message loop. NavigateTo closes and disposes the old form, while OpenModal keeps the parent alive for ReturnFromModal.](.github/images/concepts/form-lifecycle.svg)
+
+Subscribe to the three asynchronous **events** with `+=` in the constructor, as in the [start form](#quick-start). The framework raises them through `OnInit`, `OnOpened` and `OnClosed`. Those methods are not virtual.
+
+| Event | When to use it |
+| --- | --- |
+| `Init` | Read `e.Args` passed to `NavigateTo` or `OpenModal`, or attach controls to the device. |
+| `Opened` | Show the initial view after `Init`. A restored form also receives `Init` and `Opened`, so avoid repeating one-time work such as creating an order. |
+| `Closed` | Stop timers or release resources before `DisposeAsync` clears `Device` and `Client`. |
+
+With `NavigateTo`, the outgoing form finishes `Closed` and disposal before the new form receives `Init` and `Opened`. The [message loop](#from-message-to-reply) can then process the same update on the new form. By contrast, [session eviction](#session-limits) disposes the form without raising `Closed`.
+
+### FormBase events and overrides
+
+Use `override` to change how [FormBase](TelegramBotBase/Base/FormBase.cs) processes an update, navigates or participates in session management. For example, when a user sends a photo, the default loop calls `Load` **and then** `SentData`. Handle the photo in `SentData` to avoid processing it twice.
+
+![FormBase events and overrides grouped by lifecycle, update handling, navigation and session management. Controls receive callbacks before the form.](.github/images/concepts/form-base-api.svg)
+
+**Update handling.** The [default loop](TelegramBotBase/MessageLoops/FormBaseMessageLoop.cs) checks registered commands first. A handled command skips the form for that pass. Otherwise, the loop calls the following methods in order, skipping rows whose conditions do not apply. Each takes a `MessageResult` except `SentData`, which takes a `DataResult`.
+
+| Override | When it runs and what to do |
+| --- | --- |
+| `PreLoad` | Prepare the form before controls see the update. In an [AutoCleanForm](#autocleanform), call `await base.PreLoad(message)` to preserve automatic cleanup. |
+| `LoadControls` | Pass the update to the addressed control, or to all enabled controls if no control matches. |
+| `Load` | Read input or update shared state. This also runs for edits and callbacks, not just text. |
+| `SentData` | Process a photo, video, audio file, document, contact or location on `UpdateType.Message`. |
+| `Edited` | React to `UpdateType.EditedMessage`. The loop does not call this method for `EditedBusinessMessage`. |
+| `ActionControls` | If the form has not switched and `message.IsAction` is true, give controls the first chance to handle an unhandled callback. |
+| `Action` | Handle callbacks left over from `ActionControls`. Set `message.Handled = true` to stop further callback routing. |
+| `RenderControls` | Render enabled controls if the loop reaches the render stage without switching forms. |
+| `Render` | Show the form's reply after its controls have rendered. |
+
+If you override `LoadControls`, `ActionControls` or `RenderControls`, call the corresponding `base` method to keep the default control behavior. Setting `Handled` in `Action` does not suppress rendering. [MinimalMessageLoop](#minimalmessageloop) calls only `Load`.
+
+**Navigation and sessions.** These members are independent of the per-update sequence.
+
+| Override | Purpose |
+| --- | --- |
+| `NavigateTo(FormBase newForm, params object[] args)` | Replace the current form. Call `base.NavigateTo(newForm, args)` to keep the standard close and open sequence. |
+| `OpenModal(ModalDialog newForm, params object[] args)` | Open a dialog without closing the parent. The default implementation hides the parent's controls and passes `args` to the dialog's `Init` event. |
+| `ReturnFromModal(ModalDialog modal)` | Read the dialog result on the parent after the dialog calls `CloseForm()`. The parent does not receive another `Opened` event. |
+| `GetLinkedForms()` | Return other forms that should be disposed with the session. Include `base.GetLinkedForms()` to preserve existing links. See [Forms holding other forms](#forms-holding-other-forms). |
+| `CanEvict` (property) | Return `false` to protect the session from [limit-based eviction](#session-limits) during a critical step. The default is `true`. |
 
 ### Text messages
 
@@ -545,7 +590,7 @@ public class ButtonTestForm : AutoCleanForm
 {
     public ButtonTestForm()
     {
-        this.DeleteMode = eDeleteMode.OnLeavingForm;
+        this.DeleteMode = EDeleteMode.OnLeavingForm;
         Opened += ButtonTestForm_Opened;
     }
 
@@ -618,8 +663,9 @@ public class ProgressTest : AutoCleanForm
 {
     public ProgressTest()
     {
-        this.DeleteMode = eDeleteMode.OnLeavingForm;
+        this.DeleteMode = EDeleteMode.OnLeavingForm;
         Opened += ProgressTest_Opened;
+        Closed += ProgressTest_Closed;
     }
 
     private async Task ProgressTest_Opened(object sender, EventArgs e)
@@ -699,13 +745,9 @@ public class ProgressTest : AutoCleanForm
         await this.Device.Send("Choose your progress bar:", btn);
     }
 
-    public override async Task Closed()
+    private async Task ProgressTest_Closed(object sender, EventArgs e)
     {
-        foreach (var b in this.Controls)
-        {
-            await b.Cleanup();
-        }
-
+        // NavigateTo already cleans up the controls before raising Closed.
         await this.Device.Send("Ciao from ProgressTest");
     }
 }
@@ -825,7 +867,7 @@ or `CustomMessageLoop(...)` on the builder. Without a message loop call the `For
 | Name                        | Description                                                                 | UpdateTypes         | Use Case / Special Features                   |
 |-----------------------------|-----------------------------------------------------------------------------|---------------------|-----------------------------------------------|
 | **FormBaseMessageLoop**     | The default loop for most applications. Reacts to messages, edits, and callback queries. | Message, EditedMessage, CallbackQuery, BusinessMessage, EditedBusinessMessage | Full support for form events, actions, attachments, etc. |
-| **MinimalMessageLoop**      | Minimalistic loop, only calls the `Load` event.                             | All                 | For very simple bots or special scenarios     |
+| **MinimalMessageLoop**      | Calls only the active form's `Load` method.                             | All                 | For very simple bots or special scenarios     |
 | **MiddlewareBaseMessageLoop** | Flexible, middleware-based loop. Allows custom processing chains.           | All                 | Ideal for complex, modular bots               |
 | **FullMessageLoop**         | Reacts to all update types and triggers all relevant events.                | All                 | For maximum control and special cases         |
 
@@ -833,14 +875,14 @@ or `CustomMessageLoop(...)` on the builder. Without a message loop call the `For
 
 ### FormBaseMessageLoop
 
-The standard loop for most bots. It processes messages, edited messages, and callback queries. Typical events like `PreLoad`, `LoadControls`, `Load`, `Action`, `SentData`, `Edited`, and `Render` are automatically called.
+The default loop processes messages, edits and callback queries. See [FormBase events and overrides](#formbase-events-and-overrides) for the call order and the conditions for each method.
 
 
 ---
 
 ### MinimalMessageLoop
 
-A very lightweight message loop that only calls the `Load` event of the active form. Ideal for very simple bots or scenarios where no further events are needed.
+This loop calls only the active form's `Load` method. Use it when you do not need automatic control handling, callback routing or rendering.
 
 
 ---
@@ -858,13 +900,13 @@ You can compose your own message processing pipeline using the following extensi
 | `.Use(Func<MessageContainer, Func<Task>, Task> middleware)` | Add a custom middleware delegate to the pipeline.                                              |
 | `.UseValidUpdateTypes(params UpdateType[])`  | Only continue the pipeline for specific `UpdateType`s.                                        |
 | `.UseBotCommands()`                         | Handles bot commands and triggers the `OnBotCommand` event if a known command is received.    |
-| `.UseForms([IExternalActionManager])`        | Handles all form events (PreLoad, LoadControls, Load, Action, SentData, Render, etc.). Optionally with external action manager. |
-| `.UsePreLoad()`                             | Calls only the `PreLoad` event of the active form.                                            |
-| `.UseLoad()`                                | Calls `LoadControls` and `Load` events of the active form.                                    |
+| `.UseForms([IExternalActionManager])`        | Runs the form processing pipeline with an optional external action manager. |
+| `.UsePreLoad()`                             | Calls only the active form's `PreLoad` method.                                            |
+| `.UseLoad()`                                | Calls `LoadControls` and `Load` on the active form.                                    |
 | `.UseAttachments(params MessageType[])`      | Handles only specific attachment types (Photo, Audio, Video, Contact, Location, Document).    |
 | `.UseAllAttachments()`                      | Handles all supported attachment types.                                                       |
 | `.UseActions()`                             | Handles only action events (e.g., button clicks).                                             |
-| `.UseRender()`                              | Calls the `RenderControls` and `Render` events of the active form.                            |
+| `.UseRender()`                              | Calls `RenderControls` and `Render` on the active form.                            |
 | `.UseActionManager(IExternalActionManager)`  | Integrates an external action manager for unhandled actions.                                  |
 
 You can chain these methods to build exactly the message processing pipeline you need.  
@@ -933,10 +975,7 @@ Choose a dialog based on the response you need from the user.
   Just a simple dialog with one Button.
 
 - [AutoCleanForm](#autocleanform)
-  A form which needs to be derived from. It will be delete all in the context sent messages to the user after every new
-  message or on leaving the form and navigates somewhere else.
-  Makes sense to create a *feeling* of a clean environment for the user. For instance if you have a multilevel menu.
-  This will remove the previously shown menu, and renders the new sub/top level.
+  Remove old prompts or menus while keeping selected messages in the chat.
 
 - [PromptDialog](#prompt-dialog)
   A simple dialog which will show a message and then wait for a text input (response).
@@ -967,7 +1006,43 @@ await this.NavigateTo(ad);
 
 ### AutoCleanForm
 
-Just try it by yourself.
+`AutoCleanForm` extends `FormBase` and tracks message IDs in `OldMessages`. By default it removes the bot’s previous prompts at the next `PreLoad` and leaves the user’s replies alone.
+
+![The user answers Paris. OnEveryCall removes the city prompt at PreLoad, OnLeavingForm waits for Closed, and None leaves the prompt in the chat. BotOnly keeps the user’s reply in all three cases.](.github/images/concepts/auto-clean-form.svg)
+
+**When should messages disappear?** Set `DeleteMode` using `EDeleteMode` from `TelegramBotBase.Enums`.
+
+| Mode | Cleanup trigger | Example |
+| --- | --- | --- |
+| `OnEveryCall` (default) | `PreLoad`, before the next `Load` | Replace a question with the next one. |
+| `OnLeavingForm` | The form’s `Closed` event | Keep instructions visible until the user leaves the menu. |
+| `None` | Only an explicit `await MessageCleanup()` | Clear a conversation at a checkpoint you choose. |
+
+The trigger matters: `MinimalMessageLoop` skips `PreLoad`. If you override `PreLoad`, call `await base.PreLoad(message)` to keep automatic cleanup. Opening a modal does not close the parent, and [session eviction](#session-limits) skips `Closed` entirely.
+
+**Which messages should disappear?** `DeleteSide` filters device events: `EDeleteSide.BotOnly` (default) tracks `MessageSent`, `UserOnly` tracks `MessageReceived`, and `Both` tracks both. The default update path does not raise `MessageReceived`. To include a specific incoming text message, call `AddMessage(message.MessageId)` in `Load`. Telegram’s deletion rules still apply.
+
+**Keep a receipt, remove the menu.** In an `AutoCleanForm` subclass, choose the cleanup mode in the constructor. After sending a confirmation, remove its ID from the cleanup list so it survives navigation:
+
+```csharp
+public class CheckoutForm : AutoCleanForm
+{
+    public CheckoutForm()
+    {
+        DeleteMode = EDeleteMode.OnLeavingForm;
+        DeleteSide = EDeleteSide.BotOnly;
+    }
+
+    public async Task FinishAsync(FormBase nextForm)
+    {
+        var receipt = await Device.Send("Order confirmed.");
+        LeaveMessage(receipt.MessageId);
+        await NavigateTo(nextForm);
+    }
+}
+```
+
+`LeaveLastMessage()` removes the most recently tracked ID, which is not necessarily the last bot message. `AddMessage(...)` accepts either a message or its ID. `MessageCleanup()` requests deletion of the tracked messages and clears the list.
 
 ### Prompt Dialog
 
