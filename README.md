@@ -1,14 +1,14 @@
 
 <p align="center">
 
-<img src=".github/images/logo.png?raw=true" width="200" />
+<img src=".github/images/logo.png?raw=true" alt="TelegramBotBase" width="200" />
 
 </p>
 
 
 # .NET Telegram Bot Framework - Context based addon
 
-![Telegram Bot Framework – Build stateful bots with C# and .NET](.github/images/banner-telegrambotbase.png?raw=true)
+![TelegramBotBase – A .NET framework for stateful Telegram bots](.github/images/banner-telegrambotbase.png?raw=true)
 
 [![NuGet version (TelegramBotBase)](https://img.shields.io/nuget/vpre/TelegramBotBase.svg?style=flat-square)](https://www.nuget.org/packages/TelegramBotBase/)
 [![Telegram chat](https://img.shields.io/badge/Support_Chat-Telegram-blue.svg?style=flat-square)](https://www.t.me/tgbotbase)
@@ -49,6 +49,7 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
 ## Index
 
 - [Quick start](#quick-start)
+- [From message to reply](#from-message-to-reply)
 - [Builder](#builder)
   * [Defaults](#defaults)
   * [Validation](#validation)
@@ -123,6 +124,10 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
 ---
 
 ## Quick start
+
+Each chat has an active form that determines how the bot interprets a message. For example, “Paris” can be a city to look up in one chat and the answer to a quiz in another.
+
+![WeatherForm replies to Paris with the temperature. QuizForm replies to the same message with Correct!](.github/images/concepts/overview.svg)
 
 TelegramBotBase and its extensions target .NET 10. Use the .NET 10 SDK to build
 the framework, examples, and tests from source.
@@ -236,6 +241,14 @@ Go ahead, create it, initialize it and navigate to it:
 var form = new TestForm();
 await this.NavigateTo(form);
 ```
+
+## From message to reply
+
+In the [registration example](#forms-advanced), the user replies `Ada`. The default `FormBaseMessageLoop` calls `Load` on the active form, which stores the first name. `Render` then asks for the last name.
+
+![The bot acquires the session and loads its active form. If the form changes during loading, the same update runs on the new form up to the navigation limit. Otherwise the current form renders its reply.](.github/images/concepts/message-flow.svg)
+
+The purple branch shows what happens if `Load` calls `NavigateTo` instead. The old form skips rendering. The bot runs the [message loop](#message-loops) again with the same update on the new form, without waiting for another message. `NavigationMaximum` limits the total number of passes per update to 10 by default.
 
 ## Builder
 
@@ -700,7 +713,9 @@ public class ProgressTest : AutoCleanForm
 
 ### Forms advanced
 
-Registration forms have never been so easy.
+The same `PerForm` instance collects three replies. `Load` stores each answer in the first empty field. `Render` asks for the next field or displays a summary once all three fields are set. [Follow one reply through the message loop](#from-message-to-reply).
+
+![PerForm saves Ada as the first name, Lovelace as the last name and ada@example.org as the email address.](.github/images/concepts/forms.svg)
 
 <img src=".github/images/example4.1.PNG" />
 
@@ -762,19 +777,19 @@ public class PerForm : AutoCleanForm
     {
         if (this.Firstname == null)
         {
-            await this.Device.Send("Please sent your firstname:");
+            await this.Device.Send("What’s your first name?");
             return;
         }
 
         if (this.Lastname == null)
         {
-            await this.Device.Send("Please sent your lastname:");
+            await this.Device.Send("What’s your last name?");
             return;
         }
 
         if (this.EMail == null)
         {
-            await this.Device.Send("Please sent your email address:");
+            await this.Device.Send("What’s your email address?");
             return;
         }
 
@@ -797,6 +812,8 @@ different forms. Just for
 imagination of the possibilities.
 
 ## Message Loops
+
+![For plain text without navigation, FormBaseMessageLoop calls PreLoad, LoadControls, Load, RenderControls and Render in order. MinimalMessageLoop calls only Load.](.github/images/concepts/message-loops.svg)
 
 Message loops define how incoming updates and messages are processed by the bot. Depending on your requirements, you can choose from several implementations, each offering different levels of complexity and flexibility.
 
@@ -907,7 +924,9 @@ await bot.Start();
 
 ## Special Forms
 
-There are some default forms to make the interaction with users easier.
+Choose a dialog based on the response you need from the user.
+
+![AlertDialog asks for acknowledgement, PromptDialog collects text and ConfirmDialog offers two choices.](.github/images/concepts/dialogs.svg)
 
 
 - [AlertDialog](#alert-dialog)
@@ -984,6 +1003,8 @@ await this.NavigateTo(cd);
 ```
 
 ## Controls
+
+![A ToggleButton changes a setting, a ButtonGrid offers a choice of cities and a ProgressBar shows upload progress.](.github/images/concepts/controls.svg)
 
 ### Label
 
@@ -1373,6 +1394,8 @@ public class UploadForm : FormBase
 
 ### Session limits and state machines
 
+![When a session times out, the state machine saves its state. The next update restores the session without raising SessionBegins.](.github/images/concepts/sessions.svg)
+
 With session limits and a state machine configured, the state of an evicted session gets saved and the session gets
 restored on the next update of the device, instead of starting over. Restored sessions don't raise `SessionBegins`.
 
@@ -1425,6 +1448,8 @@ public class WizardForm : FormBase
 ---
 
 ## Navigation and NavigationController
+
+![PushAsync adds Matches above Team details. PopAsync returns to Team details, with Teams still at the bottom of the stack.](.github/images/concepts/navigation.svg)
 
 ### As of now
 
@@ -1619,7 +1644,7 @@ public class RequestDispatcherSettings
 > **Note:**  
 > Telegram's official guidance recommends avoiding more than 1 message per second in a single chat, 
 > allows bots up to about 20 messages per minute in a group, and caps bulk broadcasts at roughly 
-> 30 messages per second unless paid broadcasts are enabled (see the [Bots FAQ]((https://core.telegram.org/bots/faq#broadcasting-to-users)) for details). 
+> 30 messages per second unless paid broadcasts are enabled (see the [Bots FAQ](https://core.telegram.org/bots/faq#broadcasting-to-users) for details).
 > If your bot has been granted higher limits, adjust the settings accordingly.
 >
 > In practice Telegram is more lenient in private chats than the 1/sec guidance suggests: measured against the live
@@ -1712,6 +1737,8 @@ var bot = BotBaseBuilder.Create("{YOUR API KEY}")
 ---
 
 ### Request Priority
+
+![DefaultRequestDispatcher and FullRequestDispatcher select the highest eligible priority: Critical, UI, Normal, then Background. DirectDispatcher skips the queue.](.github/images/concepts/request-priority.svg)
 
 Every request has a `RequestPriority`. Priority only matters while requests are waiting, i.e. when the concurrency
 limit or a rate limit is exhausted: the next free slot goes to the highest priority, and requests of the same
