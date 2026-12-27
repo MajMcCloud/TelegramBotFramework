@@ -1,7 +1,7 @@
 
 <p align="center">
 
-<img src=".github/images/nuget-icon.png?raw=true" />
+<img src=".github/images/logo.png?raw=true" width="200" />
 
 </p>
 
