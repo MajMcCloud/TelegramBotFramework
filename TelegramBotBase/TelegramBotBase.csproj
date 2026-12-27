@@ -19,7 +19,14 @@
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <Version>$(VersionPrefix)</Version>
         <DebugType>portable</DebugType>
+		<PackageIcon>nuget-icon.png</PackageIcon>
     </PropertyGroup>
+
+	<ItemGroup>
+		<None Include="..\.github\images\nuget-icon.png"
+			  Pack="true"
+			  PackagePath="\" />
+	</ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
