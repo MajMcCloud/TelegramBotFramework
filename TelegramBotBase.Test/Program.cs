@@ -13,15 +13,27 @@ namespace TelegramBotBase.Example;
 
 internal class Program
 {
+    public static BotBase bot = null;
+
+    static Tasks.WelcomeTask welcomeTask = null;
+
     private static async Task Main(string[] args)
     {
-        var bot = BotBaseBuilder
-                 .Create()
-                 .WithAPIKey(Environment.GetEnvironmentVariable("API_KEY") ??
+        if (args.Length > 0 && args[0] == "probe-limits")
+        {
+            Environment.ExitCode = await LimitProbe.RunAsync(args);
+            return;
+        }
+
+        if (args.Length > 0 && args[0] == "probe-sessions")
+        {
+            Environment.ExitCode = await SessionProbe.RunAsync(args);
+            return;
+        }
+
+        bot = BotBaseBuilder.Create(Environment.GetEnvironmentVariable("API_KEY") ??
                              throw new Exception("API_KEY is not set"))
-                 .DefaultMessageLoop()
                  .WithStartForm<Start>()
-                 .NoProxy()
                  .CustomCommands(a =>
                  {
                      a.Start("Starts the bot");
@@ -32,7 +44,6 @@ internal class Program
                      a.Add("form2", "Opens test form 2");
                      a.Add("params", "Returns all send parameters as a message.");
                  })
-                 .NoSerialization()
                  .UseEnglish()
                  .UseThreadPool()
                  .Build();
@@ -50,6 +61,11 @@ internal class Program
             Console.WriteLine(en.DeviceId + " " + en.Message.MessageText + " " + (en.Message.RawData ?? ""));
         };
 
+        //Start welcome task
+        welcomeTask = new Tasks.WelcomeTask();
+
+        welcomeTask.RunAsync();
+
         await bot.Start();
 
 
@@ -65,7 +81,7 @@ internal class Program
             switch (Console.ReadKey().Key)
             {
                 case ConsoleKey.W:
-                    var me = await bot.Client.TelegramClient.GetMe();
+                    var me = await bot.RequestDispatcher.GetMe();
                     //Open Website in default browser
                     var url = $"https://t.me/{me.Username}";
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo

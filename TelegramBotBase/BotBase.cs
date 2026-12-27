@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -12,6 +13,7 @@ using TelegramBotBase.Commands;
 using TelegramBotBase.Enums;
 using TelegramBotBase.Exceptions;
 using TelegramBotBase.Interfaces;
+using TelegramBotBase.RequestDispatchers;
 using TelegramBotBase.Sessions;
 using Console = TelegramBotBase.Tools.Console;
 
@@ -23,14 +25,18 @@ namespace TelegramBotBase;
 /// <typeparam name="T"></typeparam>
 public sealed class BotBase
 {
-    internal BotBase(string apiKey, MessageClient client)
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly WebhookReceiver _webhook;
+    private bool _started;
+
+    internal BotBase(string apiKey, MessageClient client, WebhookReceiver webhook = null)
     {
         ApiKey = apiKey;
         Client = client;
+        _webhook = webhook;
 
         SystemSettings = new Dictionary<ESettings, uint>();
 
-        SetSetting(ESettings.MaxNumberOfRetries, 5);
         SetSetting(ESettings.NavigationMaximum, 10);
         SetSetting(ESettings.LogAllMessages, false);
         SetSetting(ESettings.SkipAllMessages, false);
@@ -75,6 +81,14 @@ public sealed class BotBase
     /// </summary>
     public IMessageLoopFactory MessageLoopFactory { get; internal set; }
 
+    public IRequestDispatcher RequestDispatcher { get; internal set; }
+
+    /// <summary>
+    ///     Limits for the sessions kept in memory (idle timeout, maximum count). <c>null</c> (default) keeps all sessions
+    ///     forever. Configure it with <c>IBotBaseBuilder.WithSessionLimits</c>.
+    /// </summary>
+    public SessionLimits SessionLimits { get; internal set; }
+    
     /// <summary>
     ///     All internal used settings.
     /// </summary>
@@ -82,47 +96,120 @@ public sealed class BotBase
 
 
     /// <summary>
-    ///     Start your Bot
+    ///     Starts the bot and begins receiving updates.
     /// </summary>
-    public async Task Start()
+    public Task Start()
+    {
+        return Start(CancellationToken.None);
+    }
+
+    /// <summary>
+    ///     Starts the bot and waits for Telegram to register the webhook when webhook mode is configured.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait to start and the webhook registration request.</param>
+    public async Task Start(CancellationToken cancellationToken)
     {
         if (Client == null)
         {
             return;
         }
 
-        Client.MessageLoop += Client_MessageLoop;
-
-        if (StateMachine != null)
+        await _lifecycle.WaitAsync(cancellationToken);
+        try
         {
-            await Sessions.LoadSessionStates(StateMachine);
+            if (_started)
+            {
+                return;
+            }
+
+            Client.MessageLoop += Client_MessageLoop;
+            try
+            {
+                await Sessions.LoadSessionStatesOnStart();
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (GetSetting(ESettings.SaveSessionsOnConsoleExit, false))
+                {
+                    Console.SetHandler(() => { Sessions.SaveSessionStates().GetAwaiter().GetResult(); });
+                }
+
+                Sessions.StartSweeper();
+                if (_webhook == null)
+                {
+                    Client.StartReceiving();
+                }
+                else
+                {
+                    await _webhook.Start(Client, cancellationToken);
+                }
+
+                _started = true;
+            }
+            catch
+            {
+                Client.MessageLoop -= Client_MessageLoop;
+                await Sessions.StopSweeper();
+                throw;
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether the supplied X-Telegram-Bot-Api-Secret-Token header value matches the configured secret.
+    ///     The HTTP host should reject requests with a missing header or multiple header values.
+    /// </summary>
+    public bool IsValidWebhookSecret(string secretToken)
+    {
+        return _webhook?.IsValidSecret(secretToken) == true;
+    }
+
+    /// <summary>
+    ///     Processes an authenticated webhook update through the bot's message loop. Updates for the same device
+    ///     run one at a time. The HTTP host must authenticate the request before calling this method.
+    /// </summary>
+    /// <param name="update">The deserialized update from Telegram.</param>
+    /// <param name="cancellationToken">Cancels a pending update before its handler starts.</param>
+    /// <exception cref="InvalidOperationException">The bot is not running in webhook mode.</exception>
+    public async Task HandleUpdateAsync(Update update, CancellationToken cancellationToken = default)
+    {
+        if (update == null)
+        {
+            throw new ArgumentNullException(nameof(update));
         }
 
-        // Enable auto session saving
-        if (GetSetting(ESettings.SaveSessionsOnConsoleExit, false))
+        if (_webhook == null)
         {
-            // should be waited until finish
-            Console.SetHandler(() => { Sessions.SaveSessionStates().GetAwaiter().GetResult(); });
+            throw new InvalidOperationException("The bot is not configured to receive webhook updates.");
         }
 
-        DeviceSession.MaxNumberOfRetries = GetSetting(ESettings.MaxNumberOfRetries, 5);
-
-        Client.StartReceiving();
+        await _webhook.HandleUpdateAsync(Client, update, cancellationToken);
     }
 
 
-    private async Task Client_MessageLoop(object sender, UpdateResult e)
+    internal async Task Client_MessageLoop(object sender, UpdateResult e)
     {
+        IDeviceSession ds = null;
         try
         {
-            var ds = Sessions.GetSession(e.DeviceId);
-            if (ds == null)
+            var acquired = (await Sessions.AcquireSession(e.DeviceId, true)).Value;
+            ds = acquired.Session;
+
+            if (acquired.Created)
             {
-                ds = await Sessions.StartSession(e.DeviceId);
                 ds.LastMessage = e.Message;
 
-                OnSessionBegins(new SessionBeginEventArgs(e.DeviceId, ds));
+                // A restored (previously evicted) session continues, it doesn't begin.
+                if (!acquired.Restored)
+                {
+                    OnSessionBegins(new SessionBeginEventArgs(e.DeviceId, ds));
+                }
             }
+
+            ds.LastAction = Sessions.UtcNow();
 
             e.Device = ds;
 
@@ -154,21 +241,26 @@ public sealed class BotBase
         }
         catch (InvalidServiceProviderConfiguration ex)
         {
-            var ds = Sessions.GetSession(e.DeviceId);
-            OnException(new SystemExceptionEventArgs(e.Message.Text, e.DeviceId, ds, ex));
+            OnException(new SystemExceptionEventArgs(e.Message?.Text, e.DeviceId, ds ?? Sessions.GetSession(e.DeviceId), ex));
 
             throw;
         }
         catch (Exception ex)
         {
-            var ds = Sessions.GetSession(e.DeviceId);
-            OnException(new SystemExceptionEventArgs(e.Message.Text, e.DeviceId, ds, ex));
+            OnException(new SystemExceptionEventArgs(e.Message?.Text, e.DeviceId, ds ?? Sessions.GetSession(e.DeviceId), ex));
+        }
+        finally
+        {
+            if (ds != null)
+            {
+                await Sessions.ReleaseSession(ds);
+            }
         }
     }
 
 
     /// <summary>
-    ///     Stop your Bot
+    ///     Stops receiving updates, drains admitted webhook updates and saves session state.
     /// </summary>
     public async Task Stop()
     {
@@ -177,10 +269,42 @@ public sealed class BotBase
             return;
         }
 
-        Client.MessageLoop -= Client_MessageLoop;
-        Client.StopReceiving();
+        await _lifecycle.WaitAsync();
+        try
+        {
+            if (_webhook != null)
+            {
+                if (!_started)
+                {
+                    return;
+                }
 
-        await Sessions.SaveSessionStates();
+                await _webhook.Drain();
+            }
+
+            _started = false;
+            Client.MessageLoop -= Client_MessageLoop;
+            try
+            {
+                if (_webhook == null)
+                {
+                    Client.StopReceiving();
+                }
+                else
+                {
+                    await _webhook.DeleteIfConfigured(Client);
+                }
+            }
+            finally
+            {
+                await Sessions.StopSweeper();
+                await Sessions.SaveSessionStates();
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     /// <summary>
@@ -195,9 +319,9 @@ public sealed class BotBase
             return;
         }
 
-        foreach (var s in Sessions.SessionList)
+        foreach (var deviceId in Sessions.SessionList.Keys)
         {
-            await Client.TelegramClient.SendMessage(s.Key, message);
+            await Client.TelegramClient.SendMessage(deviceId, message);
         }
     }
 
@@ -219,23 +343,35 @@ public sealed class BotBase
 
     /// <summary>
     ///     This will invoke the full message loop for the device even when no "userevent" like message or action has been
-    ///     raised.
+    ///     raised. An evicted session gets restored from its saved state first. Does nothing if the device has no session.
     /// </summary>
     /// <param name="deviceId">Contains the device/chat id of the device to update.</param>
     /// <param name="e"></param>
     public async Task InvokeMessageLoop(long deviceId, MessageResult e)
     {
+        IDeviceSession ds = null;
         try
         {
-            var ds = Sessions.GetSession(deviceId);
+            ds = (await Sessions.AcquireSession(deviceId, false))?.Session;
+            if (ds == null)
+            {
+                return;
+            }
+
             e.Device = ds;
 
             await MessageLoopFactory.MessageLoop(this, ds, new UpdateResult(e.UpdateData, ds), e);
         }
         catch (Exception ex)
         {
-            var ds = Sessions.GetSession(deviceId);
-            OnException(new SystemExceptionEventArgs(e.Message.Text, deviceId, ds, ex));
+            OnException(new SystemExceptionEventArgs(e.Message?.Text, deviceId, ds ?? Sessions.GetSession(deviceId), ex));
+        }
+        finally
+        {
+            if (ds != null)
+            {
+                await Sessions.ReleaseSession(ds);
+            }
         }
     }
 
@@ -250,6 +386,33 @@ public sealed class BotBase
         var languages = BotCommandScopes.Select(a => a.Language).Distinct().ToArray();
 
         return await GetBotCommands(languages);
+    }
+
+    /// <summary>
+    ///    Returns a list of all bot commands in all configured scopes and given languages. 
+    ///    
+    /// </summary>
+    /// <remarks>Can take time, because it will request all scopes and languages from the botfather!</remarks>
+    /// <returns></returns>
+    public async Task<List<BotCommandScopeGroup>> GetAllBotCommands()
+    {
+        List<BotCommandScopeGroup> scopes = new List<BotCommandScopeGroup>();
+
+        foreach (var scope in new BotCommandScope[] { BotCommandScope.Default(), BotCommandScope.AllPrivateChats(), BotCommandScope.AllChatAdministrators(), BotCommandScope.AllGroupChats() })
+        {
+            var result = await RequestDispatcher.GetMyCommands(scope);
+            scopes.Add(new BotCommandScopeGroup(scope, result, null));
+        }
+
+
+        foreach (var session in Sessions.SessionList)
+        {
+            var result = await RequestDispatcher.GetMyCommands(BotCommandScope.Chat(session.Key));
+            scopes.Add(new BotCommandScopeGroup(BotCommandScope.Chat(session.Key), result, null));
+        }
+
+
+        return scopes;
     }
 
     /// <summary>
@@ -369,6 +532,8 @@ public sealed class BotBase
 
     private static readonly object EvSessionBegins = new();
 
+    private static readonly object EvSessionEnds = new();
+
     private static readonly object EvMessage = new();
 
     public delegate Task BotCommandEventHandler(object sender, BotCommandEventArgs e);
@@ -392,6 +557,22 @@ public sealed class BotBase
     public void OnSessionBegins(SessionBeginEventArgs e)
     {
         (_events[EvSessionBegins] as EventHandler<SessionBeginEventArgs>)?.Invoke(this, e);
+    }
+
+    /// <summary>
+    ///     Will be called if a session/context gets ended, either manually (<see cref="SessionManager.EndSessionAsync" />)
+    ///     or by eviction (idle timeout / capacity, see <see cref="SessionLimits" />).
+    ///     The session is already removed from the session list, but its forms are not disposed yet.
+    /// </summary>
+    public event EventHandler<SessionEndEventArgs> SessionEnds
+    {
+        add => _events.AddHandler(EvSessionEnds, value);
+        remove => _events.RemoveHandler(EvSessionEnds, value);
+    }
+
+    public void OnSessionEnds(SessionEndEventArgs e)
+    {
+        (_events[EvSessionEnds] as EventHandler<SessionEndEventArgs>)?.Invoke(this, e);
     }
 
     /// <summary>

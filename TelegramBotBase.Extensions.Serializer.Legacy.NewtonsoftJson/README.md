@@ -12,17 +12,15 @@
 
 ## How to use
 
+`UseNewtonsoftJson` extends and returns `IBotBaseBuilder`.
+
 ```csharp
+using TelegramBotBase.Builder;
 using TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson;
 
 
-var bot = BotBaseBuilder
-            .Create()
-            .WithAPIKey(APIKey)
-            .DefaultMessageLoop()
+var bot = BotBaseBuilder.Create(APIKey)
             .WithStartForm<Start>()
-            .NoProxy()
-            .OnlyStart()
             .UseNewtonsoftJson()
             .UseEnglish()
             .Build();

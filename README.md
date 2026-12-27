@@ -1,6 +1,16 @@
+
+<p align="center">
+
+<img src=".github/images/logo.png?raw=true" width="200" />
+
+</p>
+
+
 # .NET Telegram Bot Framework - Context based addon
 
-[![NuGet version (TelegramBotBase)](https://img.shields.io/nuget/v/TelegramBotBase.svg?style=flat-square)](https://www.nuget.org/packages/TelegramBotBase/)
+![Telegram Bot Framework – Build stateful bots with C# and .NET](.github/images/banner-telegrambotbase.png?raw=true)
+
+[![NuGet version (TelegramBotBase)](https://img.shields.io/nuget/vpre/TelegramBotBase.svg?style=flat-square)](https://www.nuget.org/packages/TelegramBotBase/)
 [![Telegram chat](https://img.shields.io/badge/Support_Chat-Telegram-blue.svg?style=flat-square)](https://www.t.me/tgbotbase)
 
 [![License](https://img.shields.io/github/license/MajMcCloud/telegrambotframework.svg?style=flat-square&maxAge=2592000&label=License)](https://raw.githubusercontent.com/MajMcCloud/TelegramBotFramework/master/LICENCE.md)
@@ -39,58 +49,74 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
 ## Index
 
 - [Quick start](#quick-start)
-- [Simplified builder](#simplified-builder)
+- [Builder](#builder)
+  * [Defaults](#defaults)
+  * [Validation](#validation)
+  * [Migrating from the stage builder](#migrating-from-the-stage-builder)
 - [Features](#features)
-    * [System calls & bot commands](#system-calls--bot-commands)
-    * [Text messages handling](#text-messages)
-    * [Buttons](#buttons)
-    * [Custom controls](#custom-controls)
-    * [Forms advanced](#forms-advanced)
+  * [System calls & bot commands](#system-calls--bot-commands)
+  * [Text messages handling](#text-messages)
+  * [Buttons](#buttons)
+  * [Custom controls](#custom-controls)
+  * [Forms advanced](#forms-advanced)
 - [Message Loops](#message-loops)
 - [Special Forms](#special-forms)
-    * [AlertDialog](#alert-dialog)
-    * [AutoCleanForm](#autocleanform)
-    * [PromptDialog](#prompt-dialog)
-    * [ConfirmDialog](#confirm-dialog)
+  * [AlertDialog](#alert-dialog)
+  * [AutoCleanForm](#autocleanform)
+  * [PromptDialog](#prompt-dialog)
+  * [ConfirmDialog](#confirm-dialog)
 - [Controls](#controls)
-    * [Label](#label)
-    * [ProgressBar](#progress-bar)
-    * [CalendarPicker](#calendar-picker)
-    * [MonthPicker](#month-picker)
-    * [TreeView](#tree-view)
-    * [ToggleButton](#toggle-button)
-    * [ButtonGrid](#button-grid)
-        * [Paging and Searching](#paging--searching)
-    * [TaggedButtonGrid](#tagged-button-grid)
-    * [CheckedButtonList](#checked-button-list)
-    * [MultiToggleButton](#multi-toggle-button)
+  * [Label](#label)
+  * [ProgressBar](#progress-bar)
+  * [CalendarPicker](#calendar-picker)
+  * [MonthPicker](#month-picker)
+  * [TreeView](#tree-view)
+  * [ToggleButton](#toggle-button)
+  * [ButtonGrid](#button-grid)
+    * [Paging and Searching](#paging--searching)
+  * [TaggedButtonGrid](#tagged-button-grid)
+  * [CheckedButtonList](#checked-button-list)
+  * [MultiToggleButton](#multi-toggle-button)
 - [Localizations](#localizations)
 - [Groups](#groups)
-    * [SplitterForm](#splitter-form)
-    * [GroupForm](#group-form)
+  * [SplitterForm](#splitter-form)
+  * [GroupForm](#group-form)
 - [State Machine and Session Serialization (v3.0.0)](#statemachine-and-sessions)
-    * [StateMachines](#statemachines)
-        * [SimpleJSONStateMachine](#simplejsonstatemachine)
-        * [JSONStateMachine](#jsonstatemachine)
-        * [XMLStateMachine](#xmlstatemachine)
-    * [Interfaces](#interfaces)
-        * [IStateMachine](#istatemachine)
-        * [IStateForm](#istateform)
-    * [Attributes](#attributes)
-        * [SaveState](#savestate)
-        * [IgnoreState](#ignorestate)
+  * [StateMachines](#statemachines)
+    * [JSONStateMachine](#jsonstatemachine)
+    * [XMLStateMachine](#xmlstatemachine)
+  * [Interfaces](#interfaces)
+    * [IStateMachine](#istatemachine)
+    * [IStateForm](#istateform)
+  * [Attributes](#attributes)
+    * [SaveState](#savestate)
+    * [IgnoreState](#ignorestate)
+- [Session Lifetime and Limits](#session-lifetime-and-limits)
+  * [Ending sessions](#ending-sessions)
+  * [Session limits](#session-limits)
+  * [Opting out of eviction](#opting-out-of-eviction)
+  * [Session limits and state machines](#session-limits-and-state-machines)
+  * [Forms holding other forms](#forms-holding-other-forms)
 - [Navigation and NavigationController (v4.0.0)](#navigation-and-navigationcontroller)
-    * [As of Now](#as-of-now)
-    * [Usage](#usage)
+  * [As of Now](#as-of-now)
+  * [Usage](#usage)
 - [Threading & Performance](#threading--performance)
+- [Request Dispatcher](#request-dispatcher)
+  * [RequestDispatcherSettings](#requestdispatchersettings)
+  * [DefaultRequestDispatcher](#defaultrequestdispatcher)
+  * [FullRequestDispatcher](#fullrequestdispatcher)
+  * [Direct Dispatcher](#direct-dispatcher)
+  * [Request Priority](#request-priority)
+  * [Calling Telegram API Methods](#calling-telegram-api-methods)
+  * [Creating a Custom Dispatcher](#creating-a-custom-dispatcher)
 - [Action Manager (Extension)](#action-manager)
 - [Extensions](#extensions)
-    * [TelegramBotBase.Extensions.Images](#telegrambotbaseextensionsimages)
-    * [TelegramBotBase.Extensions.Images.IronSoftware](#telegrambotbaseextensionsimagesironsoftware)
-    * [TelegramBotBase.Extensions.Serializer.Database.MSSQL](#telegrambotbaseextensionsserializerdatabasemssql)
-    * [TelegramBotBase.Extensions.Serializer.Database.PostgreSql](#telegrambotbaseextensionsserializerdatabasemysql)
-    * [TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson](#telegrambotbaseextensionsserializerlegacynewtonsoftjson)
-    * [TelegramBotBase.Extensions.ActionManager](#telegrambotbaseextensionsactionmanager)
+  * [TelegramBotBase.Extensions.Images](#telegrambotbaseextensionsimages)
+  * [TelegramBotBase.Extensions.Images.IronSoftware](#telegrambotbaseextensionsimagesironsoftware)
+  * [TelegramBotBase.Extensions.Serializer.Database.MSSQL](#telegrambotbaseextensionsserializerdatabasemssql)
+  * [TelegramBotBase.Extensions.Serializer.Database.PostgreSql](#telegrambotbaseextensionsserializerdatabasepostgresql)
+  * [TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson](#telegrambotbaseextensionsserializerlegacynewtonsoftjson)
+  * [TelegramBotBase.Extensions.ActionManager](#telegrambotbaseextensionsactionmanager)
 - [Test Project](#test-project)
 - [Examples](#examples)
 
@@ -98,27 +124,19 @@ BitTorrent: `TYVZSykaVT1nKZnz9hjDgBRNB9VavU1bpW`
 
 ## Quick start
 
+TelegramBotBase and its extensions target .NET 10. Use the .NET 10 SDK to build
+the framework, examples, and tests from source.
+
 First of all, create a new empty dotnet console project and paste some code:
 
 ```csharp
 // public async Task Main(string[] args)
 
-var bot = BotBaseBuilder
-    .Create()
-    .WithAPIKey("{YOUR API KEY}") // do not store your API key as plain text in project sources
-    .DefaultMessageLoop()
+var bot = BotBaseBuilder.Create("{YOUR API KEY}") // do not store your API key as plain text in project sources
     .WithStartForm<StartForm>()
-    .NoProxy()
-    .CustomCommands(a =>
-    {
-        a.Start("Starts the bot");
-    })
-    .NoSerialization()
-    .UseEnglish()
-    .UseSingleThread()
     .Build();
 
-// Upload bot commands to BotFather
+// Upload bot commands (by default only /start) to BotFather
 await bot.UploadBotCommands();
 
 // Start your Bot
@@ -136,7 +154,7 @@ await bot.Start();
 
 The `BotBase` class will manage a lot of things for you, like bot commands, action events and so on.
 `StartForm` is your first form which every user will get internally redirected to, *just like a start page*.
-It needs to be a subclass of `FormBase` you will find in namespace `TelegramBotBase.Base`
+It needs to be a subclass of `FormBase` you will find in namespace `TelegramBotBase.Form`
 
 Every `Form` has some events which will get raised at specific times.
 In every form, you are able to get notes about
@@ -219,19 +237,176 @@ var form = new TestForm();
 await this.NavigateTo(form);
 ```
 
-## Simplified builder
+## Builder
 
-When migrating from a previous version or starting completely new, all these options can be a bit overwhelming.
-There's a function called `QuickStart` that simplifies building a bit.
+`BotBaseBuilder.Create(apiKey)` returns an `IBotBaseBuilder` from the `TelegramBotBase.Builder` namespace.
+The API key and a start form or form factory are required. Every other setting is optional. Configuration methods
+return the same `IBotBaseBuilder`, so they can be chained in any order. If a setting is configured twice, the
+last call wins. `Build()` validates the configuration and returns a `BotBase`.
 
 ```csharp
-var bot = BotBaseBuilder
-    .Create()
-    .QuickStart<StartForm>("{YOUR API KEY}")
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
+    .WithStartForm<StartForm>()
+    .ConfigureNetworking(n =>
+    {
+        n.UseProxy("http://127.0.0.1:8080");
+        n.Timeout = TimeSpan.FromSeconds(30);
+        n.DropPendingUpdates = true;
+    })
+    .DefaultCommands()
+    .UseJSON(AppContext.BaseDirectory + "config\\states.json")
+    .UseGerman()
+    .UseThreadPool()
+    .WithDefaultSessionLimits()
+    .Build();
+```
+
+The builder can also be used step by step, like the ASP.NET Core builders:
+
+```csharp
+IBotBaseBuilder builder = BotBaseBuilder.Create("{YOUR API KEY}");
+builder.WithStartForm<StartForm>();
+
+if (useThreadPool)
+{
+    builder.UseThreadPool();
+}
+
+var bot = builder.Build();
+```
+
+A builder creates exactly one bot, a second `Build()` call throws an `InvalidOperationException`.
+
+### Defaults
+
+| Setting            | Default                                                | Methods                                                                                                                                                 |
+|--------------------|--------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Start form         | required                                               | `WithStartForm<T>()`, `WithStartForm(type)`, `WithServiceProvider<T>(serviceProvider)`, `WithServiceProvider(type, serviceProvider)`, `WithFormFactory(factory)` |
+| Message loop       | `FormBaseMessageLoop`                                  | `DefaultMessageLoop(externalActionManager)`, `MinimalMessageLoop()`, `FullMessageLoop()`, `MiddlewareMessageLoop(...)`, `CustomMessageLoop(...)`         |
+| Networking         | direct connection, 60 seconds timeout, pending updates are kept | `ConfigureNetworking(n => ...)` with `UseProxy(address)`, `UseProxy(host, port)`, `UseHttpClient(...)`, `UseBotClient(...)`, `Timeout`, `DropPendingUpdates` |
+| Request dispatcher | `DefaultRequestDispatcher` with default settings       | `UseDefaultRequestDispatcher(settings)`, `UseFullRequestDispatcher()`, `UseDirectDispatcher()`, `UseCustomRequestDispatcher(...)`                        |
+| Bot commands       | only `/start` ("Starts the bot")                       | `DefaultCommands()` (`/start`, `/help`, `/settings`), `CustomCommands(...)` (starts from an empty list), `NoCommands()`                                  |
+| Serialization      | none, sessions are not saved                           | `UseJSON()`, `UseXML()`, `UseSerialization(stateMachine)`, extension packages (i.e. `UseSqlDatabase(...)`)                                               |
+| Language           | the current `Default.Language`, which is English by default | `UseEnglish()`, `UseGerman()`, `UsePersian()`, `UseRussian()`, `UseUkrainian()`, `UseBelarusian()`, `UseLanguage(localization)`                     |
+| Update receiving   | polling, one update at a time                          | `UseThreadPool()`, `UseThreadPool(workerThreads, ioThreads)`, `WithWebhook(url, secretToken, ...)`                                                       |
+| Session limits     | none, sessions are kept in memory until they end       | `WithDefaultSessionLimits()`, `WithSessionLimits(...)`                                                                                                  |
+
+The language is applied to `Default.Language` when `Build()` is called.
+
+### Receiving updates by webhook
+
+#### Try the counter bot
+
+1. Set up a public HTTPS address that forwards requests to the example app. The default launch profile listens on `https://localhost:7200`. Telegram must be able to reach `/bot/webhook` at the public address. If a proxy terminates TLS and forwards over HTTP, configure ASP.NET Core to trust the scheme forwarded by that proxy.
+2. From the repository root, run the following commands in a shell. Replace the bot token and public hostname with your own. The webhook secret is a separate value that Telegram will send with each request.
+
+   ```sh
+   export API_KEY='<your bot token>'
+   export Telegram__WebhookUrl='https://your-public-host.example/bot/webhook'
+   export Telegram__WebhookSecret="$(openssl rand -hex 32)"
+   dotnet run --project Examples/BotAndWebApplication --launch-profile BotAndWebApplication
+   ```
+
+3. Open `https://localhost:7200/`. The home page should say **Receiving updates via webhook**. This confirms the running app selected webhook mode.
+4. Open the bot in Telegram and send `/start`. Tap **Increase!** and then **Decrease!**. Seeing the counter change in the chat confirms that Telegram can reach the public endpoint and that button clicks reach the form.
+
+#### Use webhooks in your own bot
+
+Configure the builder with the public URL of your HTTP handler and the secret it will check. Starting the bot restores its sessions and registers the webhook with Telegram.
+
+```csharp
+var bot = BotBaseBuilder.Create(apiKey)
+    .WithStartForm<StartForm>()
+    .WithWebhook(publicWebhookUrl, webhookSecret)
     .Build();
 
 await bot.Start();
 ```
+
+In the HTTP handler, require exactly one `X-Telegram-Bot-Api-Secret-Token` header and check its value with `bot.IsValidWebhookSecret(value)` before reading the body. Deserialize the JSON as a `Telegram.Bot.Types.Update` using `Telegram.Bot.JsonBotAPI.Options`. Pass the update to `await bot.HandleUpdateAsync(update)` to run the existing message loop. Updates for the same device run one at a time.
+
+The example keeps the HTTP response fast by handing the update to a bounded in-memory queue. It returns `200 OK` once the queue accepts the update. A worker then calls `HandleUpdateAsync`. When the queue is full or closing, the endpoint returns `503 Service Unavailable` so Telegram can retry. Graceful shutdown drains accepted work before saving sessions. A crash can lose work already acknowledged to Telegram. [Endpoint and queue implementation](Examples/BotAndWebApplication/BotStuff/TelegramWebhook.cs)
+
+Webhook registration uses the message loop's allowed update types and the networking option `DropPendingUpdates`. Use the optional `maxConnections` argument to limit Telegram's simultaneous delivery connections, or `certificateFactory` to supply a fresh public certificate stream on each registration.
+
+By default, `await bot.Stop()` keeps the webhook registered for the next startup. If you plan to switch back to polling, configure `deleteOnStop: true` before starting the webhook bot and stop it gracefully. For a webhook already left registered, call Telegram's `DeleteWebhook` before starting polling. To run the example in polling mode, supply only `API_KEY` and unset both webhook settings.
+
+### Validation
+
+`Build()` checks the whole configuration and throws a `BotBaseBuilderException` (an `InvalidOperationException`)
+that lists every problem in its message and in `Errors`, for example:
+
+```
+The bot configuration is invalid:
+ - Start form: No start form is configured. Call WithStartForm, WithServiceProvider or WithFormFactory.
+ - Networking: the proxy address 'localhost' is not a valid absolute URI.
+ - Session limits: The maximum number of sessions has to be at least 1.
+```
+
+`Create` throws an `ArgumentException` for an empty API key, and methods throw an `ArgumentNullException` for
+`null` arguments.
+
+### Migrating from the stage builder
+
+The stage interfaces (`IAPIKeySelectionStage`, ..., `IBuildingStage`) and `QuickStart` were removed.
+Configuration methods return `IBotBaseBuilder` and can be called in any order. Use the table to update existing calls.
+
+| Before                                                                  | Now                                                                                    |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| `BotBaseBuilder.Create().WithAPIKey(key)`                               | `BotBaseBuilder.Create(key)`                                                           |
+| `.QuickStart<T>(key)`                                                   | `BotBaseBuilder.Create(key).WithStartForm<T>()`                                        |
+| `.QuickStart(key, type)`                                                | `BotBaseBuilder.Create(key).WithStartForm(type)`                                       |
+| `.QuickStart(key, formFactory)`                                         | `BotBaseBuilder.Create(key).WithFormFactory(formFactory)`                              |
+| `.QuickStart...(key, ..., true)`                                        | add `.ConfigureNetworking(n => n.DropPendingUpdates = true)`                           |
+| `.DefaultMessageLoop()`                                                 | remove                                                                                 |
+| `.DefaultMessageLoop(manager)`, `.FullMessageLoop(...)`, `.MinimalMessageLoop()`, `.MiddlewareMessageLoop(...)`, `.CustomMessageLoop(instance)` | unchanged                         |
+| `.CustomMessageLoop<T>()`                                               | unchanged, `T` has to implement `IMessageLoopFactory` (checked by the compiler)       |
+| `.WithStartForm(...)`, `.WithServiceProvider(...)`, `.WithFormFactory(...)` | unchanged, still required                                                          |
+| `.NoProxy()`                                                            | remove                                                                                 |
+| `.NoProxy(throwPendingUpdates, timeoutInSeconds)`                       | `.ConfigureNetworking(n => { n.DropPendingUpdates = throwPendingUpdates; n.Timeout = TimeSpan.FromSeconds(timeoutInSeconds); })` |
+| `.WithProxy(address, throwPendingUpdates, timeoutInSeconds)`            | `.ConfigureNetworking(n => n.UseProxy(address))`, optionally with a `NetworkCredential`, plus `DropPendingUpdates` and `Timeout` as above |
+| `.WithHostAndPort(host, port, throwPendingUpdates, timeoutInSeconds)`   | `.ConfigureNetworking(n => n.UseProxy(host, port))`, plus `DropPendingUpdates` and `Timeout` as above |
+| `.WithHttpClient(client, throwPendingUpdates, timeoutInSeconds)`        | `.ConfigureNetworking(n => n.UseHttpClient(client))`, plus `DropPendingUpdates` and `Timeout` as above |
+| `.WithBotClient(client, throwPendingUpdates, timeoutInSeconds)`         | `.ConfigureNetworking(n => n.UseBotClient(client))`, plus `DropPendingUpdates` and `Timeout` as above |
+| `.UseDefaultRequestDispatcher()`                                        | remove                                                                                 |
+| `.UseDefaultRequestDispatcher(settings)`                                | unchanged, `settings` must not be `null`                                               |
+| `.UseFullRequestDispatcher(settings)`                                   | unchanged                                                                              |
+| `.UseDirectDispatcher()`                                                | unchanged                                                                              |
+| `.UseCustomRequestDispatcher(client => ...)`                            | unchanged, `client` is the final client of the bot                                     |
+| `.UseCustomRequestDispatcher(dispatcher)`                               | unchanged                                                                              |
+| `.OnlyStart()`                                                          | remove                                                                                 |
+| `.NoCommands()`                                                         | `.NoCommands()` (needed, the default registers `/start`)                               |
+| `.DefaultCommands()`                                                    | unchanged                                                                              |
+| `.CustomCommands(a => ...)`                                             | unchanged, the list passed to the delegate is empty                                    |
+| `.NoSerialization()`                                                    | remove                                                                                 |
+| `.UseSerialization(...)`, `.UseJSON(...)`, `.UseXML(...)`                       | unchanged                                                                     |
+| `.UseSimpleJSON(...)`                                                   | `.UseJSON(...)` with the same path and fallback form                           |
+| `.UseSqlDatabase(...)`, `.UsePostgreSqlDatabase(...)`, `.UseNewtonsoftJson(...)` | same calls, now extend and return `IBotBaseBuilder`                           |
+| `.DefaultLanguage()`                                                    | remove                                                                                 |
+| `.UseEnglish()`, `.UseGerman()`, `.UsePersian()`, `.UseRussian()`, `.UseUkrainian()`, `.UseBelarusian()` | unchanged, the language is set in `Build()`           |
+| `.Custom(localization)`                                                 | `.UseLanguage(localization)`                                                           |
+| `.UseSingleThread()`                                                    | remove                                                                                 |
+| `.UseThreadPool()`, `.UseThreadPool(workerThreads, ioThreads)`          | unchanged                                                                              |
+| `.NoSessionLimits()`                                                    | remove                                                                                 |
+| `.WithDefaultSessionLimits()`                                           | unchanged                                                                              |
+| `.WithSessionLimits(limits)`, `.WithSessionLimits(l => ...)`            | unchanged, invalid limits are reported by `Build()`                                    |
+
+Other changes to check:
+
+- Use `IBotBaseBuilder` for variables and return types previously typed as a stage interface or `BotBaseBuilder`.
+  Declare custom fluent extensions with a `this IBotBaseBuilder builder` parameter and an `IBotBaseBuilder` return type.
+- `Default.Language` is set when `Build()` is called, not when `UseGerman()` and the other language methods are called.
+- `null` arguments throw an `ArgumentNullException` right away, for example `CustomCommands(null)`,
+  `UseSerialization(null)` and `WithStartForm((Type)null)`.
+- Configuration errors are reported by `Build()` in a `BotBaseBuilderException` instead of being thrown by the call
+  that caused them: an invalid proxy address, an invalid API key, invalid session limits.
+- A builder creates one bot, a second `Build()` call throws an `InvalidOperationException`.
+- The request dispatcher always uses the same `MessageClient` as the bot, also with `UseThreadPool()`.
+- Replace `Device.Api(...)` with `Device.Dispatch(...)` and `Device.KickUser(...)` with `Device.BanUser(...)`.
+- Configure retries with `RequestDispatcherSettings.MaxRetryAttempts` in place of `ESettings.MaxNumberOfRetries`
+  and `DeviceSession.MaxNumberOfRetries`.
+- Replace `Sessions.EndSession(...)` with `await Sessions.EndSessionAsync(...)`.
+- Replace `SimpleJsonStateMachine` with `JsonStateMachine`. Existing SimpleJSON files retain their format.
 
 ## Features
 
@@ -239,7 +414,13 @@ await bot.Start();
 
 Using BotFather you can add *Commands* to your bot. The user will see them as popups in a dialog.
 Before starting (and later, for sure), you could add them to your BotBase.
-If the message contains a command, a special *event handler* will get raised.
+
+The framework recognizes a Telegram bot command entity at the start of an incoming text message (`Update.Message`).
+`MessageResult.IsBotCommand` identifies that case, and `MessageResult.BotCommand` gives the command name without the
+`@bot_username` suffix. The `BotCommand` event is raised when that command is registered with the bot.
+
+`hello /start` is handled as ordinary text. If a message contains `/start /help`, the framework considers only
+`/start` for dispatch and passes `/help` as an argument.
 
 Below we have 4 commands.
 
@@ -252,12 +433,8 @@ Below we have 4 commands.
 `/params` - demonstrates the use of parameters per command (i.e. /params 1 2 3 test ...)
 
 ```csharp
-var bot = BotBaseBuilder
-    .Create()
-    .WithAPIKey("{YOUR API KEY}")
-    .DefaultMessageLoop()
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
     .WithStartForm<Start>()
-    .NoProxy()
     .CustomCommands(a =>
     {
         a.Start("Starts the bot");
@@ -265,9 +442,7 @@ var bot = BotBaseBuilder
         a.Add("form2", "Opens test form 2");
         a.Add("params", "Returns all send parameters as a message.");
     })
-    .NoSerialization()
     .UseEnglish()
-    .UseSingleThread()
     .Build();
 
 bot.BotCommand += async (s, en) =>
@@ -301,6 +476,8 @@ something back to him.
 
 ### Text messages
 
+Use `MessageResult.MessageText` to read the full text of an incoming message. `Command` remains an alias for `MessageText`.
+
 <img src=".github/images/example1.PNG" />
 
 ```csharp
@@ -321,10 +498,9 @@ public class SimpleForm : AutoCleanForm
 
     public override async Task Load(MessageResult message)
     {
-        // message.MessageText will work also, cause it is a string you could manage a lot different scenerios here
         var messageId = message.MessageId;
 
-        switch (message.Command)
+        switch (message.MessageText)
         {
             case "hello":
             case "hi":
@@ -624,6 +800,9 @@ imagination of the possibilities.
 
 Message loops define how incoming updates and messages are processed by the bot. Depending on your requirements, you can choose from several implementations, each offering different levels of complexity and flexibility.
 
+Select one with `DefaultMessageLoop(...)`, `MinimalMessageLoop()`, `MiddlewareMessageLoop(...)`, `FullMessageLoop(...)`
+or `CustomMessageLoop(...)` on the builder. Without a message loop call the `FormBaseMessageLoop` is used.
+
 ### Overview of available Message Loops
 
 | Name                        | Description                                                                 | UpdateTypes         | Use Case / Special Features                   |
@@ -710,14 +889,10 @@ public class CustomMessageLoop : IMessageLoopFactory
 
 **Usage:**
 ```csharp
-var bot = BotBaseBuilder
-        .Create()
-        .WithAPIKey("{YOUR API KEY}")
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
         .CustomMessageLoop(new CustomMessageLoop())
         .WithStartForm<StartForm>()
-        .NoProxy()
         .DefaultCommands()
-        .NoSerialization()
         .UseEnglish()
         .UseThreadPool()
         .Build();
@@ -890,15 +1065,19 @@ Check the example project [TelegramBotBase.Test/Tests/Controls/MultiToggleButton
 
 The current available languages for controls are:
 
-- English
+- English (Default)
 - German
 - Persian
 - Russian
 - Ukrainian
+- Belarusian
 
 You can add other languages easily by creating a subclass of the [TelegramBotBase/Localizations/Localization.cs](TelegramBotBase/Localizations/Localization.cs) class.
 
-To set the default language set the *Language* property on the static [TelegramBotBase/Localizations/Default.cs](TelegramBotBase/Localizations/Default.cs) instance.
+To set the language, call `UseEnglish()`, `UseGerman()`, `UsePersian()`, `UseRussian()`, `UseUkrainian()`,
+`UseBelarusian()` or `UseLanguage(localization)` on the builder. The builder sets the *Language* property of the static
+[TelegramBotBase/Localizations/Default.cs](TelegramBotBase/Localizations/Default.cs) class when `Build()` is called.
+Without a language call the current `Default.Language` is used, which is English unless you change it.
 
 ## Groups
 
@@ -1009,55 +1188,19 @@ For this, we have some structures which fit into the current environment.
 
 ### Statemachines
 
-There are actually 3 types of example state machines you could use. A state machine is a kind of serializer which saves
+There are two built-in state machines you could use. A state machine is a kind of serializer which saves
 the important session data in a reusable structure like JSON or XML.
-
-#### SimpleJSONStateMachine
-
-Is easy to use and useful for simple structures like basic datatypes. Won't work for complex ones like generics.
-
-> **Note:**  
-> `SimpleJSONStateMachine` only supports simple/basic datatypes. For complex types (e.g. generics or objects that
-> require type information), use [`JSONStateMachine`](#jsonstatemachine) or [`XMLStateMachine`](#xmlstatemachine) instead.
-
-```csharp
-var bot = BotBaseBuilder
-    .Create()
-    .WithAPIKey("{YOUR API KEY}")
-    .DefaultMessageLoop()
-    .WithStartForm<StartForm>()
-    .NoProxy()
-    .CustomCommands(a =>
-    {
-        a.Start("Starts the bot");
-    })
-    .UseSimpleJSON(AppContext.BaseDirectory + "config\\states.json")
-    .UseEnglish()
-    .UseSingleThread()
-    .Build();
-
-await bot.Start();
-```
 
 #### JSONStateMachine
 
 It is easy to use too, but it works for complex datatypes, because it saves their namespaces and additional type info
-into the JSON file.
+into the JSON file. Existing SimpleJSON state files are read and written in their original format.
 
 ```csharp
-var bot = BotBaseBuilder
-    .Create()
-    .WithAPIKey("{YOUR API KEY}")
-    .DefaultMessageLoop()
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
     .WithStartForm<StartForm>()
-    .NoProxy()
-    .CustomCommands(a =>
-    {
-        a.Start("Starts the bot");
-    })
     .UseJSON(AppContext.BaseDirectory + "config\\states.json")
     .UseEnglish()
-    .UseSingleThread()
     .Build();
 
 await bot.Start();
@@ -1068,19 +1211,10 @@ await bot.Start();
 The last one should work like the others.
 
 ```csharp
-var bot = BotBaseBuilder
-    .Create()
-    .WithAPIKey("{YOUR API KEY}")
-    .DefaultMessageLoop()
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
     .WithStartForm<StartForm>()
-    .NoProxy()
-    .CustomCommands(a =>
-    {
-        a.Start("Starts the bot");
-    })
     .UseXML(AppContext.BaseDirectory + "config\\states.xml")
     .UseEnglish()
-    .UseSingleThread()
     .Build();
 
 await bot.Start();
@@ -1148,6 +1282,147 @@ public class Registration : STForm
 {
 }
 ```
+
+## Session Lifetime and Limits
+
+Every user or group writing to the bot gets a device session holding its active form (with all controls, its
+dependency injection scope and its state). `BotBase.Sessions` (`SessionManager`) keeps them in
+`SessionList`, a thread-safe `ConcurrentDictionary<long, IDeviceSession>`. `IDeviceSession.LastAction` holds the time
+(UTC) of the last update of the device.
+
+Session limits are configured with the builder:
+
+| Builder method                 | Behavior                                                                                         |
+|--------------------------------|--------------------------------------------------------------------------------------------------|
+| (none)                         | Keeps all sessions in memory until they end. This is the default.                                |
+| `.WithDefaultSessionLimits()`  | Recommended defaults: evicts sessions idle for 30 minutes and keeps at most 10.000 sessions.     |
+| `.WithSessionLimits(...)`      | Your own limits, see below.                                                                      |
+
+For bots with many users, configure session limits.
+
+### Ending sessions
+
+`EndSessionAsync` ends a session: it removes it, raises `BotBase.SessionEnds`, closes the active form (`OnClosed`)
+and disposes all forms of the session including their dependency injection scopes. A saved state of the device gets
+discarded, so the next update starts a fresh session with the start form.
+
+```csharp
+bot.SessionEnds += (s, e) =>
+{
+    Console.WriteLine($"Session {e.DeviceId} ended: {e.Reason}"); // Manual, Idle or Capacity
+};
+
+// e.g. within a "logout" button handler
+await bot.Sessions.EndSessionAsync(Device.DeviceId);
+```
+
+Calling it from within an update of the same session is safe: closing and disposal happen once the update has been
+processed. Ending an unknown device does nothing and returns `false`.
+
+### Session limits
+
+Add `.WithSessionLimits(...)` (or `.WithDefaultSessionLimits()`) to the builder:
+
+```csharp
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
+    .WithStartForm<StartForm>()
+    .DefaultCommands()
+    .UseJSON(AppContext.BaseDirectory + "config\\states.json")
+    .UseEnglish()
+    .UseThreadPool()
+    .WithSessionLimits(l =>
+    {
+        l.IdleTimeout = TimeSpan.FromMinutes(30);     // evict sessions without updates for 30 minutes
+        l.MaxSessions = 10_000;                       // keep at most 10.000 sessions in memory
+        l.SweepInterval = TimeSpan.FromMinutes(1);    // how often idle sessions are looked for (default)
+    })
+    .Build();
+```
+
+| Setting         | Description                                                                                                           |
+|-----------------|-----------------------------------------------------------------------------------------------------------------------|
+| `IdleTimeout`   | Sessions without any update for longer than this get evicted by a background sweeper. `null` disables it.             |
+| `MaxSessions`   | When a new session exceeds this number, the least recently active sessions get evicted right away. `null` disables it. |
+| `SweepInterval` | Interval of the background sweeper, which runs between `bot.Start()` and `bot.Stop()`. Defaults to one minute.         |
+
+Evictions are silent: forms get disposed (including their dependency injection scopes), but `OnClosed` is not
+called and no message gets sent, edited or deleted. `SessionEnds` is raised with `ESessionEndReason.Idle` or
+`ESessionEndReason.Capacity`. `bot.Sessions.EvictSessions()` runs an eviction pass manually.
+
+A session currently processing an update is never evicted. Without a state machine, the next update of an evicted
+device starts a fresh session with the start form.
+
+### Opting out of eviction
+
+Sessions showing a form marked with `[KeepAlive]`, or whose form returns `false` for `CanEvict`, are never evicted
+(but can still be ended manually). `MaxSessions` can be exceeded temporarily in this case.
+
+```csharp
+[KeepAlive]
+public class PaymentForm : FormBase
+{
+}
+
+public class UploadForm : FormBase
+{
+    public bool UploadRunning { get; set; }
+
+    public override bool CanEvict => !UploadRunning;
+}
+```
+
+### Session limits and state machines
+
+With session limits and a state machine configured, the state of an evicted session gets saved and the session gets
+restored on the next update of the device, instead of starting over. Restored sessions don't raise `SessionBegins`.
+
+- Plain state machines (`IStateMachine`, like the JSON and XML ones) are read once at startup. Their states (and the
+  ones of evicted sessions) are kept as lightweight entries in memory until the device writes again, and are included
+  when the sessions get saved.
+- State machines implementing `IDeviceStateMachine` load nothing at startup. States get loaded per device on the first
+  update, evicted sessions are saved one by one, and saving all sessions only updates the states of active sessions
+  instead of replacing all stored states.
+
+```csharp
+public interface IDeviceStateMachine : IStateMachine
+{
+    void SaveFormState(StateEntry state);
+
+    StateEntry LoadFormState(long deviceId);   // null if there is none
+
+    void RemoveFormState(long deviceId);
+}
+```
+
+Without session limits, states are loaded at startup and saved in bulk.
+
+### Forms holding other forms
+
+All forms reachable from a session are disposed together with it: the active and previous form, the stack of a
+`NavigationController` and the parent of a `ModalDialog`. If your own form keeps references to other forms, override
+`GetLinkedForms`:
+
+```csharp
+public class WizardForm : FormBase
+{
+    private readonly List<FormBase> _steps = new();
+
+    protected override IEnumerable<FormBase> GetLinkedForms()
+    {
+        foreach (var form in base.GetLinkedForms())
+        {
+            yield return form;
+        }
+
+        foreach (var step in _steps)
+        {
+            yield return step;
+        }
+    }
+}
+```
+
+---
 
 ## Navigation and NavigationController
 
@@ -1228,7 +1503,7 @@ Efficient threading and task management are essential for building responsive an
 
 You can configure the threading model during bot setup using the builder methods:
 
-- `.UseSingleThread()`: Processes all updates sequentially on a single thread. This is the default and is recommended for simple bots, bots with non-thread-safe resources, or when strict message order is required.
+- Without a threading call all updates are processed sequentially on a single thread. This is the default and is recommended for simple bots, bots with non-thread-safe resources, or when strict message order is required.
 - `.UseThreadPool()`: Enables concurrent processing of updates using the .NET thread pool. This improves throughput and responsiveness for high-traffic bots or when handling long-running operations.
 - `.UseThreadPool(workerThreads, ioThreads)`: Fine-tune the number of worker and I/O threads for advanced scenarios with specific concurrency requirements.
 
@@ -1238,16 +1513,11 @@ You can configure the threading model during bot setup using the builder methods
 
 **Example:**
 ```csharp
-var bot = BotBaseBuilder
-    .Create()
-    .WithAPIKey("{YOUR API KEY}")
-    .DefaultMessageLoop()
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
     .WithStartForm<StartForm>()
-    .NoProxy()
     .DefaultCommands()
-    .NoSerialization()
     .UseEnglish()
-    .UseThreadPool() // or .UseSingleThread()
+    .UseThreadPool() // or leave it out for a single thread
     .Build();
 ```
 ### Performance Considerations
@@ -1263,10 +1533,354 @@ var bot = BotBaseBuilder
 - Prefer `async` methods throughout your forms and message handlers.
 - Minimize shared state or protect it with proper synchronization (e.g., locks) if using thread pool mode.
 - Test your bot under expected load to choose the optimal threading model.
-- For most bots, start with `UseSingleThread()` and switch to `UseThreadPool()` if you observe performance issues.
+- For most bots, start with the single thread default and switch to `UseThreadPool()` if you observe performance issues.
 
 
 
+
+---
+
+## Request Dispatcher
+
+Every outgoing call to the Telegram Bot API (sending, editing, deleting messages, and so on) is routed through a
+request dispatcher before it reaches Telegram. The dispatcher is responsible for keeping the bot within Telegram's
+rate limits, retrying automatically on `HTTP 429 Too Many Requests` responses, and bounding how many requests are in
+flight at once. When requests have to wait, the built-in throttling dispatchers serve them by
+[priority](#request-priority), so UI updates are not stuck behind bulk traffic.
+
+> **Note:**  
+> If none of the request dispatchers is selected, `DefaultRequestDispatcher` is used.
+
+
+### Overview of available Dispatchers
+
+| Name                        | Description                                                                 | Rate Limiting                                              | Use Case                                                  |
+|------------------------------|-------------------------------------------------------------------------------|--------------------------------------------------------------|--------------------------------------------------------------|
+| **DefaultRequestDispatcher** | Bounds concurrency and retries automatically on `HTTP 429` responses. Waiting requests are served by priority. | Concurrency limit + global pause on `HTTP 429`                     | Lightweight bots, low/moderate traffic                       |
+| **FullRequestDispatcher**    | Extends `DefaultRequestDispatcher` with global, per-chat, and per-group throttling. | Global msgs/sec, per-chat msgs/sec, per-group msgs/min | Bots that broadcast to many chats or post frequently in groups |
+| **DirectDispatcher**         | Sends every request immediately. Priority is ignored.                         | None                                                          | Bots that handle limits and retries themselves                |
+| **Custom dispatcher**        | Your own `IRequestDispatcher` implementation.                                | Whatever you implement                                        | Custom backoff strategies, metrics, etc.                      |
+
+---
+
+### RequestDispatcherSettings
+
+All built-in dispatchers are configured through a single `RequestDispatcherSettings` object:
+
+```csharp
+public class RequestDispatcherSettings
+{
+    // --- Concurrency and retry: used by every dispatcher (Default and Full) ---
+
+    // Max Bot API requests allowed in flight at once. Telegram may hold a throttled group request open for up to
+    // a minute, so a small pool lets a few busy groups stall every other chat
+    public int MaxConcurrentRequests { get; set; } = 30;
+
+    // How many times a request is retried after a HTTP 429 before giving up
+    public int MaxRetryAttempts { get; set; } = 3;
+
+    // If true, waits exactly as long as Telegram's retry_after value says; if false, uses FallbackRetryAfter
+    public bool RespectRetryAfterHeader { get; set; } = true;
+
+    // Wait time used before a retry when no retry_after value is available
+    public TimeSpan FallbackRetryAfter { get; set; } = TimeSpan.FromSeconds(5);
+
+    // If true, a HTTP 429 pauses ALL outgoing requests bot-wide for retry_after seconds, not just the offending chat.
+    // Telegram's 429s are scoped to a single chat, so by default only the offending request waits
+    public bool GlobalPauseOn429 { get; set; } = false;
+
+    // How long a queued request waits before it is promoted by one priority level, so low priorities cannot starve.
+    // Promotion never goes above UI. Zero or negative disables aging
+    public TimeSpan PriorityAgingInterval { get; set; } = TimeSpan.FromSeconds(2);
+
+    // --- Rate limiting: used by FullRequestDispatcher only ---
+
+    // Max requests per second across all chats combined (Telegram's global limit, ~30/sec)
+    public int MaxRequestsPerSecond { get; set; } = 30;
+
+    // Max requests per second to a single private chat. Telegram accepts bursts of ~30 messages to one user
+    // without a 429, so 5/sec keeps a wide margin while staying responsive
+    public int MaxRequestsPerSecondPerChat { get; set; } = 5;
+
+    // Max requests per second to a single group, supergroup or channel (Telegram paces groups at ~1/sec)
+    public int MaxRequestsPerSecondPerGroup { get; set; } = 1;
+
+    // How long an idle chat's rate limiter stays cached before being evicted to free memory
+    public TimeSpan ChatLimiterCacheTimeout { get; set; } = TimeSpan.FromMinutes(5);
+
+    // Max requests per minute to a single group, supergroup or channel (Telegram's per-group limit, ~20/min)
+    public int MaxRequestsPerMinutePerGroup { get; set; } = 20;
+
+    // Same as ChatLimiterCacheTimeout, but for per-group rate limiters
+    public TimeSpan GroupLimiterCacheTimeout { get; set; } = TimeSpan.FromMinutes(10);
+}
+```
+
+> **Note:**  
+> Telegram's official guidance recommends avoiding more than 1 message per second in a single chat, 
+> allows bots up to about 20 messages per minute in a group, and caps bulk broadcasts at roughly 
+> 30 messages per second unless paid broadcasts are enabled (see the [Bots FAQ]((https://core.telegram.org/bots/faq#broadcasting-to-users)) for details). 
+> If your bot has been granted higher limits, adjust the settings accordingly.
+>
+> In practice Telegram is more lenient in private chats than the 1/sec guidance suggests: measured against the live
+> API, bursts of ~30 messages to one user went through without a `HTTP 429`, and Telegram slowed its responses
+> instead of rejecting requests after that. In groups it paces messages at ~1/sec and 20/min by holding requests
+> open, and answers `HTTP 429` (with `retry_after` of a few seconds) only once ~30 requests are queued for that group.
+> The defaults reflect this: 5/sec for private chats, 1/sec and 20/min for groups and channels.
+
+---
+
+### DefaultRequestDispatcher
+
+Wraps every outgoing call in a concurrency limiter sized to `MaxConcurrentRequests`, and retries automatically when
+Telegram responds with `HTTP 429`, honoring the `retry_after` value it returns. By default only the request that got
+the `HTTP 429` waits, since Telegram scopes these responses to a single chat. Enable `GlobalPauseOn429` to pause
+*all* outgoing traffic for `retry_after` seconds instead.
+
+Without a dispatcher call the `DefaultRequestDispatcher` with default settings is used:
+
+```csharp
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
+    .WithStartForm<StartForm>()
+    .DefaultCommands()
+    .UseEnglish()
+    .Build();
+```
+
+With custom settings:
+
+```csharp
+.UseDefaultRequestDispatcher(new RequestDispatcherSettings
+{
+    MaxConcurrentRequests = 20,
+    MaxRetryAttempts = 5
+})
+```
+
+---
+
+### FullRequestDispatcher
+
+Extends `DefaultRequestDispatcher` with global, per-chat, and per-group throttling, keeping the bot within
+Telegram's documented and community-observed limits. Per-chat and per-group limiter instances are cached and
+evicted after `ChatLimiterCacheTimeout`/`GroupLimiterCacheTimeout` of inactivity, so memory usage stays bounded even
+as the bot talks to more and more chats over time. Groups, supergroups and channels are recognized by their negative
+chat id, so group limits apply even to sessions that have not received a message yet (e.g. broadcasts).
+
+```csharp
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
+    .WithStartForm<StartForm>()
+    .UseFullRequestDispatcher() // uses default settings
+    .DefaultCommands()
+    .UseEnglish()
+    .Build();
+```
+
+With custom settings:
+
+```csharp
+.UseFullRequestDispatcher(new RequestDispatcherSettings
+{
+    MaxRequestsPerSecond = 30,
+    MaxRequestsPerSecondPerChat = 5,
+    MaxRequestsPerSecondPerGroup = 1,
+    MaxRequestsPerMinutePerGroup = 20
+})
+```
+
+> **Warning:**  
+> If you disable `RespectRetryAfterHeader` or set aggressive custom limits above Telegram's actual limits, your bot
+> may still receive `HTTP 429` responses. `FullRequestDispatcher` reduces the *likelihood* of hitting them, it does not
+> eliminate the need for retry handling.
+
+---
+
+### Direct Dispatcher
+
+Does not perform any rate limiting or retry logic. Use this only if you want to handle concurrency and retries yourself.
+
+```csharp
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
+    .WithStartForm<StartForm>()
+    .UseDirectDispatcher()
+    .DefaultCommands()
+    .UseEnglish()
+    .Build();
+```
+
+
+---
+
+### Request Priority
+
+Every request has a `RequestPriority`. Priority only matters while requests are waiting, i.e. when the concurrency
+limit or a rate limit is exhausted: the next free slot goes to the highest priority, and requests of the same
+priority keep their arrival order.
+
+| Priority     | Meant for                                                        |
+|--------------|------------------------------------------------------------------|
+| `Critical`   | Requests with a hard deadline, e.g. answering callback queries   |
+| `UI`         | Interactive updates the user is waiting for: edits, deletes, chat actions |
+| `Normal`     | Default for everything else                                      |
+| `Background` | Bulk or non-urgent traffic such as broadcasts                    |
+
+How waiting requests are scheduled by `DefaultRequestDispatcher` and `FullRequestDispatcher`:
+
+- A request blocked only by its *own* chat or group limit is skipped, so one busy chat never holds up the others.
+- A request that waited longer than `PriorityAgingInterval` is promoted one level, so `Background` traffic cannot
+  starve. Promotion never goes above `UI`, which keeps `Critical` ahead of everything.
+- A request retried after `HTTP 429` keeps its original place in the queue.
+- A cancelled request leaves the queue immediately.
+
+`DirectDispatcher` has no queue and ignores priority.
+
+Framework methods already use sensible defaults, for example `ConfirmAction` is `Critical`, and `Edit`,
+`EditReplyMarkup`, `DeleteMessage`, `SetAction` and `HideReplyKeyboard` are `UI`. Every `DeviceSession` method that
+sends a request accepts an optional `priority` parameter to override it:
+
+```csharp
+// A form update the user is looking at
+await Device.Send("Saved!", priority: RequestPriority.UI);
+
+// A broadcast that may wait
+foreach (var session in bot.Sessions.SessionList.Values)
+{
+    await session.Send("Weekly digest", priority: RequestPriority.Background);
+}
+
+// Raw calls through the dispatcher
+await Device.Dispatch(c => c.SendPoll(Device.DeviceId, "Lunch?", options), priority: RequestPriority.Normal);
+```
+
+---
+
+### Calling Telegram API Methods
+
+Besides the framework's own `DeviceSession` methods, supported, non-obsolete request methods of the `Telegram.Bot` client are available
+as an extension method. They are generated at compile time from the referenced `Telegram.Bot` version, route through
+the request dispatcher (throttling, `HTTP 429` retry and priority), and take an optional `priority` as their last
+parameter. They live in the `TelegramBotBase` namespace, so add `using TelegramBotBase;` if your code is outside it.
+
+**Chat methods** (the Telegram method takes a `chatId`) are extensions on `IDeviceSession`. `chatId` is filled in
+with the session's `DeviceId`:
+
+```csharp
+await Device.SendPoll("Lunch?", new InputPollOption[] { "Pizza", "Sushi" });
+await Device.PinChatMessage(messageId, priority: RequestPriority.UI);
+```
+
+**User methods** (the Telegram method takes a `userId` but no `chatId`) are also extensions on `IDeviceSession`.
+`userId` is filled in with `DeviceId`, so they only work in private chats and throw `InvalidOperationException` in
+groups and channels:
+
+```csharp
+await Device.VerifyUser("Verified customer");
+var photos = await Device.GetUserProfilePhotos();
+```
+
+To call one for a group member, dispatch it with their user id:
+
+```csharp
+await Device.Dispatcher.Dispatch(c => c.VerifyUser(memberUserId, "Verified customer"));
+```
+
+**Bot-level methods** (not bound to a chat or user, e.g. `GetMe`, `SetMyCommands`, `AnswerInlineQuery`,
+`GetStickerSet`, or inline-message edits) are extensions on `IRequestDispatcher`:
+
+```csharp
+var me = await bot.RequestDispatcher.GetMe();
+await bot.RequestDispatcher.AnswerInlineQuery(query.Id, results); // Critical by default
+```
+
+Default priorities follow the table above: query answers (`AnswerCallbackQuery`, `AnswerInlineQuery`,
+`AnswerPreCheckoutQuery`, `AnswerShippingQuery`, `AnswerWebAppQuery`) are `Critical`; `EditMessageText`,
+`EditMessageCaption`, `EditMessageMedia`, `EditMessageReplyMarkup`, `DeleteMessage`, `DeleteMessages` and
+`SendChatAction` are `UI`; everything else is `Normal`.
+
+> **Note:**  
+> Update polling (`ReceiveAsync`, `StartReceiving`, `GetUpdates`, `DropPendingUpdates`), file downloads
+> (`GetInfoAndDownloadFile`, `DownloadAndDecryptPassportFileAsync`), `Close` and `LogOut` are not wrapped. A long
+> poll would hold a dispatcher slot for its whole timeout. Call them on the client directly.
+
+> **Tip:**  
+> The generated code is not written to disk by default. Browse it in your IDE under
+> *Dependencies → Analyzers → TelegramBotBase.SourceGenerators*, or build with
+> `-p:EmitCompilerGeneratedFiles=true` and look in `obj/.../generated/`.
+
+---
+
+### Creating a Custom Dispatcher
+
+If you need custom behavior, such as logging, metrics, or a different backoff strategy, implement
+your own dispatcher by creating a class that implements the `IRequestDispatcher` interface. Wrapping an existing
+dispatcher, as below, lets you add behavior without reimplementing rate limiting and priority scheduling from scratch.
+Pass `priority` through to the inner dispatcher, or the requests lose their priority.
+
+**Example:**
+```csharp
+public class LoggingRequestDispatcher : IRequestDispatcher
+{
+    private readonly IRequestDispatcher _inner;
+
+    public LoggingRequestDispatcher(IRequestDispatcher inner)
+    {
+        _inner = inner;
+    }
+
+    public Task Dispatch(IDeviceSession ds, Func<ITelegramBotClient, Task> request, CancellationToken ct = default,
+        RequestPriority priority = RequestPriority.Normal)
+    {
+        Console.WriteLine($"Dispatching {priority} request for chat {ds.DeviceId}");
+
+        return _inner.Dispatch(ds, request, ct, priority);
+    }
+
+    public Task<T> Dispatch<T>(IDeviceSession ds, Func<ITelegramBotClient, Task<T>> request, CancellationToken ct = default,
+        RequestPriority priority = RequestPriority.Normal)
+    {
+        Console.WriteLine($"Dispatching {priority} request for chat {ds.DeviceId}");
+
+        return _inner.Dispatch(ds, request, ct, priority);
+    }
+
+    public Task Dispatch(Func<ITelegramBotClient, Task> request, CancellationToken ct = default,
+        RequestPriority priority = RequestPriority.Normal)
+    {
+        return _inner.Dispatch(request, ct, priority);
+    }
+
+    public Task<T> Dispatch<T>(Func<ITelegramBotClient, Task<T>> request, CancellationToken ct = default,
+        RequestPriority priority = RequestPriority.Normal)
+    {
+        return _inner.Dispatch(request, ct, priority);
+    }
+}
+```
+
+To change the limits themselves instead of wrapping, derive from `DefaultRequestDispatcher` or
+`FullRequestDispatcher` and override `TryOccupySpot`/`ReleaseSpot`. `TryOccupySpot` must not block: return
+`SlotAttempt.Acquired`, `SlotAttempt.BlockedForSession` (only this chat is limited) or `SlotAttempt.BlockedGlobally`
+(nothing can start), and call `SignalSlotAvailable()` whenever a limit frees up outside of `ReleaseSpot`, so waiting
+requests are re-checked.
+
+**Usage:**
+```csharp
+var bot = BotBaseBuilder.Create("{YOUR API KEY}")
+    .WithStartForm<StartForm>()
+    .UseCustomRequestDispatcher(client => new LoggingRequestDispatcher(
+        new FullRequestDispatcher(new RequestDispatcherSettings(), client)))
+    .DefaultCommands()
+    .UseEnglish()
+    .Build();
+
+await bot.Start();
+```
+
+You can also pass a pre-built dispatcher instance directly instead of a factory:
+
+```csharp
+.UseCustomRequestDispatcher(myDispatcherInstance)
+```
 
 ---
 
@@ -1326,7 +1940,8 @@ Project: [open source](TelegramBotBase.Extensions.Images/)
 
 ### TelegramBotBase.Extensions.Serializer.Database.MSSQL
 
-A session serializer for Microsoft SQL Server.
+A session serializer for Microsoft SQL Server. Supports per device states (`IDeviceStateMachine`), so with
+[session limits](#session-limits-and-state-machines) states are loaded on demand and evicted sessions are saved one by one.
 
 [![NuGet version (TelegramBotBase)](https://img.shields.io/nuget/v/TelegramBotBase.Extensions.Serializer.Database.MSSQL.svg?style=flat-square)](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Database.MSSQL/)
 [![Downloads](https://img.shields.io/nuget/dt/TelegramBotBase.Extensions.Serializer.Database.MSSQL.svg?style=flat-square&label=Package%20Downloads)](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Database.MSSQL)
@@ -1339,7 +1954,8 @@ Nuget package: [https://www.nuget.org/packages/TelegramBotBase.Extensions.Serial
 
 ### TelegramBotBase.Extensions.Serializer.Database.PostgreSql
 
-A session serializer for PostgreSql Server.
+A session serializer for PostgreSql Server. Supports per device states (`IDeviceStateMachine`), so with
+[session limits](#session-limits-and-state-machines) states are loaded on demand and evicted sessions are saved one by one.
 
 [![NuGet version (TelegramBotBase)](https://img.shields.io/nuget/v/TelegramBotBase.Extensions.Serializer.Database.PostgreSql.svg?style=flat-square)](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Database.PostgreSql/)
 [![Downloads](https://img.shields.io/nuget/dt/TelegramBotBase.Extensions.Serializer.Database.PostgreSql.svg?style=flat-square&label=Package%20Downloads)](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Database.PostgreSql)
@@ -1349,6 +1965,20 @@ Source code: [TelegramBotBase.Extensions.Serializer.Database.PostgreSql/](/Teleg
 Nuget package: [https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Database.PostgreSql/](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Database.PostgreSql/)
 
 Credits: [@Kataane](https://github.com/Kataane)
+
+---
+
+### TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson
+
+A session serializer that stores the states in a JSON file using Newtonsoft.Json, for bots that depend on
+Newtonsoft.Json for their session data. Select it with `UseNewtonsoftJson()` or `UseNewtonsoftJson(path)` on the builder.
+
+[![NuGet version (TelegramBotBase)](https://img.shields.io/nuget/v/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson.svg?style=flat-square)](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson/)
+[![Downloads](https://img.shields.io/nuget/dt/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson.svg?style=flat-square&label=Package%20Downloads)](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson)
+
+Source code: [TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson/](/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson/)
+
+Nuget package: [https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson/](https://www.nuget.org/packages/TelegramBotBase.Extensions.Serializer.Legacy.NewtonsoftJson/)
 
 
 ### TelegramBotBase.Extensions.ActionManager
@@ -1410,3 +2040,15 @@ Want to use Inline- and ReplyMarkup at the same time ? Here is an example how yo
 Alpha: Full Dependency Injection example within this framework.
 
 - [Examples/DependencyInjection](Examples/DependencyInjection)
+
+Several bots built with the `MiddlewareBaseMessageLoop`, each with its own middleware chain.
+
+- [Examples/MiddlewareBaseBot](Examples/MiddlewareBaseBot)
+
+Navigating between forms with modal dialogs.
+
+- [Examples/ModalDialogNavigation](Examples/ModalDialogNavigation)
+
+Watches a directory and sends a message to the configured devices when a file changes.
+
+- [Examples/FileWatcher](Examples/FileWatcher)
