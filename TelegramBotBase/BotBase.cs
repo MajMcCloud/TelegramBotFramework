@@ -189,8 +189,19 @@ public sealed class BotBase
     ///     The caller owns the stream and must reject duplicate secret headers.
     /// </summary>
     /// <returns>The HTTP status to send to Telegram.</returns>
-    public async Task<HttpStatusCode> HandleWebhookAsync(string secretToken, Stream requestBody,
+    public Task<HttpStatusCode> HandleWebhookAsync(string secretToken, Stream requestBody,
                                                    CancellationToken cancellationToken = default)
+    {
+        return HandleWebhookAsync(secretToken, requestBody, "application/json", cancellationToken);
+    }
+
+    /// <summary>
+    ///     Handles a webhook request and checks the content type supplied by the HTTP host.
+    ///     Pass null for a missing or repeated secret header.
+    /// </summary>
+    /// <returns>The HTTP status to send to Telegram.</returns>
+    public Task<HttpStatusCode> HandleWebhookAsync(string secretToken, Stream requestBody, string contentType,
+                                                   CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(requestBody);
         if (_webhook == null)
@@ -198,13 +209,7 @@ public sealed class BotBase
             throw new InvalidOperationException("The bot is not configured to receive webhook updates.");
         }
 
-        if (!_webhook.IsValidSecret(secretToken))
-        {
-            return HttpStatusCode.Unauthorized;
-        }
-
-        var update = await WebhookReceiver.ReadUpdateAsync(requestBody, cancellationToken);
-        return await _webhook.DispatchAsync(Client, update, cancellationToken);
+        return _webhook.HandleRequestAsync(Client, secretToken, requestBody, contentType, cancellationToken);
     }
 
     /// <summary>

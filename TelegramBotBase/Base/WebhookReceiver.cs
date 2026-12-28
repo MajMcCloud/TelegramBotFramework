@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -15,6 +16,7 @@ namespace TelegramBotBase.Base;
 
 internal sealed class WebhookReceiver
 {
+    internal const string SecretHeader = "X-Telegram-Bot-Api-Secret-Token";
     private const int MaxSecretLength = 256;
 
     private readonly string _url;
@@ -69,6 +71,12 @@ internal sealed class WebhookReceiver
         {
             errors.Add("Webhook maximum connections must be between 1 and 100.");
         }
+    }
+
+    private static bool IsJsonContentType(string contentType)
+    {
+        return MediaTypeHeaderValue.TryParse(contentType, out var type) &&
+               string.Equals(type.MediaType, "application/json", StringComparison.OrdinalIgnoreCase);
     }
 
     internal bool IsValidSecret(string secretToken)
@@ -141,31 +149,51 @@ internal sealed class WebhookReceiver
         return _deleteOnStop ? client.TelegramClient.DeleteWebhook() : Task.CompletedTask;
     }
 
-    internal static async Task<Update> ReadUpdateAsync(Stream body, CancellationToken cancellationToken)
+    internal async Task<HttpStatusCode> HandleRequestAsync(MessageClient client, string secretToken, Stream body,
+                                                           string contentType, CancellationToken cancellationToken)
     {
+        if (!IsValidSecret(secretToken))
+        {
+            return HttpStatusCode.Unauthorized;
+        }
+
+        if (!IsJsonContentType(contentType))
+        {
+            return HttpStatusCode.UnsupportedMediaType;
+        }
+
+        Update update;
         try
         {
-            return await JsonSerializer.DeserializeAsync<Update>(body, JsonBotAPI.Options, cancellationToken);
+            var read = JsonSerializer.DeserializeAsync<Update>(body, JsonBotAPI.Options, cancellationToken);
+            // HttpListener can leave a socket read pending after cancellation. The listener aborts it on shutdown.
+            update = _listener == null ? await read : await read.AsTask().WaitAsync(cancellationToken);
         }
         catch (JsonException)
         {
-            return null;
+            return HttpStatusCode.BadRequest;
         }
-    }
 
-    internal async Task<HttpStatusCode> DispatchAsync(MessageClient client, Update update,
-                                                      CancellationToken cancellationToken)
-    {
         if (update is not { Id: > 0 })
         {
             return HttpStatusCode.BadRequest;
         }
 
-        await HandleUpdateAsync(client, update, cancellationToken);
-        return HttpStatusCode.OK;
+        return await TryHandleUpdateAsync(client, update, cancellationToken)
+            ? HttpStatusCode.OK
+            : HttpStatusCode.ServiceUnavailable;
     }
 
     internal async Task HandleUpdateAsync(MessageClient client, Update update, CancellationToken cancellationToken)
+    {
+        if (!await TryHandleUpdateAsync(client, update, cancellationToken))
+        {
+            throw new InvalidOperationException("The bot is not receiving webhook updates.");
+        }
+    }
+
+    private async Task<bool> TryHandleUpdateAsync(MessageClient client, Update update,
+                                                  CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -176,7 +204,7 @@ internal sealed class WebhookReceiver
         {
             if (!_acceptingUpdates)
             {
-                throw new InvalidOperationException("The bot is not receiving webhook updates.");
+                return false;
             }
 
             if (!_devices.TryGetValue(deviceId, out device))
@@ -218,6 +246,8 @@ internal sealed class WebhookReceiver
                 }
             }
         }
+
+        return true;
     }
 
     private sealed class DeviceUpdates
