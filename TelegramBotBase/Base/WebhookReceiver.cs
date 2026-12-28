@@ -77,9 +77,9 @@ internal sealed class WebhookReceiver
                CryptographicOperations.FixedTimeEquals(_secretBytes, Encoding.UTF8.GetBytes(secretToken));
     }
 
-    internal async Task Start(MessageClient client, CancellationToken cancellationToken)
+    internal async Task Start(MessageClient client, CancellationToken cancellationToken, bool useEmbeddedListener)
     {
-        if (ListenUrl != null)
+        if (useEmbeddedListener && ListenUrl != null)
         {
             _listener = new WebhookHttpListener(this, client);
         }

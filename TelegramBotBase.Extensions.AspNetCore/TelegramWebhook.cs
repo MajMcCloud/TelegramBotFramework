@@ -1,15 +1,14 @@
-using System.Text.Json;
 using System.Threading.Channels;
-using Telegram.Bot;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Telegram.Bot.Types;
-using TelegramBotBase;
 using TelegramBotBase.Args;
+using TelegramBotBase.Base;
 
-namespace BotAndWebApplication.BotStuff;
+namespace TelegramBotBase.Extensions.AspNetCore;
 
 internal sealed class TelegramWebhook
 {
-    public const string Path = "/bot/webhook";
     private const string SecretHeader = "X-Telegram-Bot-Api-Secret-Token";
     private const int QueueCapacity = 100;
     private const int WorkerCount = 4;
@@ -57,17 +56,7 @@ internal sealed class TelegramWebhook
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
-        Update? update;
-        try
-        {
-            update = await JsonSerializer.DeserializeAsync<Update>(request.Body, JsonBotAPI.Options,
-                                                                   request.HttpContext.RequestAborted);
-        }
-        catch (JsonException)
-        {
-            return Results.BadRequest();
-        }
-
+        var update = await WebhookReceiver.ReadUpdateAsync(request.Body, request.HttpContext.RequestAborted);
         if (update is not { Id: > 0 })
         {
             return Results.BadRequest();

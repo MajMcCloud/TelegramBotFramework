@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\TelegramBotBase\TelegramBotBase.csproj" />
+    <ProjectReference Include="..\..\TelegramBotBase.Extensions.AspNetCore\TelegramBotBase.Extensions.AspNetCore.csproj" />
     <InternalsVisibleTo Include="TelegramBotBase.Tests" />
   </ItemGroup>
 

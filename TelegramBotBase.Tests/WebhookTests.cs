@@ -2,8 +2,8 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using BotAndWebApplication.BotStuff;
-using BotAndWebApplication.BotStuff.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,6 +12,7 @@ using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using TelegramBotBase.Builder;
+using TelegramBotBase.Extensions.AspNetCore;
 using TelegramBotBase.Tests.Infrastructure;
 
 namespace TelegramBotBase.Tests;
@@ -426,8 +427,96 @@ public class WebhookTests
         await api.PollCanceled.Task.WaitAsync(TestTimeout);
     }
 
+    [Theory]
+    [InlineData(null, "/custom/hook")]
+    [InlineData("/internal/hook", "/internal/hook")]
+    public async Task AspNetCore_UsesExistingServerAndMapsWebhookPath(string path, string expectedPath)
+    {
+        using var api = new TestTelegramApi();
+        using var telegram = new HttpClient(api);
+        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loop = new TestMessageLoop
+        {
+            Handler = (_, _, _) =>
+            {
+                received.SetResult();
+                return Task.CompletedTask;
+            }
+        };
+        var address = GetLocalAddress();
+        var bot = CreateBuilder(telegram, loop)
+            .WithWebhook("https://example.com/custom/hook?source=bot", Secret, listenUrl: address)
+            .Build();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls(address);
+        builder.Services.AddTelegramBot(bot, path);
+        await using var app = builder.Build();
+        app.MapGet("/health", () => "ready");
+        await app.StartAsync();
+        try
+        {
+            Assert.Same(bot, app.Services.GetRequiredService<BotBase>());
+            using var client = new HttpClient { BaseAddress = new Uri(address), Timeout = TestTimeout };
+            Assert.Equal("ready", await client.GetStringAsync("/health"));
+            using var body = new StringContent(UpdateJson, Encoding.UTF8, "application/json");
+            using var rejected = await client.PostAsync(expectedPath, body);
+            Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+            client.DefaultRequestHeaders.Add("X-Telegram-Bot-Api-Secret-Token", Secret);
+            using var response = await client.PostAsync(expectedPath, body);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await received.Task.WaitAsync(TestTimeout);
+            Assert.Equal(1, loop.Invocations);
+        }
+        finally
+        {
+            await app.StopAsync().WaitAsync(TestTimeout);
+        }
+    }
+
     [Fact]
-    public async Task WebExample_AuthenticatesAndBoundsDeliveryThenDrainsBeforeSaving()
+    public async Task AspNetCore_PollingUsesApplicationServicesAndLifecycleHooks()
+    {
+        using var api = new TestTelegramApi();
+        using var telegram = new HttpClient(api);
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        var events = new List<string>();
+        builder.Services.AddSingleton(events);
+        builder.Services.AddTelegramBot(services =>
+        {
+            Assert.Same(events, services.GetRequiredService<List<string>>());
+            return CreateBuilder(telegram, new TestMessageLoop())
+                .WithServiceProvider<TrackingForm>(services)
+                .Build();
+        }, beforeStart: bot =>
+        {
+            events.Add("starting");
+            return Task.CompletedTask;
+        }, beforeStop: bot =>
+        {
+            events.Add("stopping");
+            return Task.CompletedTask;
+        });
+
+        await using var app = builder.Build();
+        await app.StartAsync();
+        try
+        {
+            await api.PollStarted.Task.WaitAsync(TestTimeout);
+            Assert.Null(app.Services.GetRequiredService<BotBase>().WebhookPath);
+            Assert.Equal("getUpdates", Assert.Single(api.Requests).Method);
+        }
+        finally
+        {
+            await app.StopAsync().WaitAsync(TestTimeout);
+        }
+
+        await api.PollCanceled.Task.WaitAsync(TestTimeout);
+        Assert.Equal(new[] { "starting", "stopping" }, events);
+    }
+
+    [Fact]
+    public async Task AspNetCore_AuthenticatesAndBoundsDeliveryThenDrainsBeforeSaving()
     {
         using var api = new TestTelegramApi();
         using var httpClient = new HttpClient(api);
@@ -446,11 +535,9 @@ public class WebhookTests
         var state = new MemoryStateMachine();
         var bot = CreateBuilder(httpClient, loop).WithWebhook(Url, Secret, listenUrl: null).UseSerialization(state).Build();
         var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddSingleton(bot);
-        builder.Services.AddSingleton<TelegramWebhook>();
-        builder.Services.AddHostedService<BotBackgroundTask>();
+        builder.Services.AddTelegramBot(bot);
         using var host = builder.Build();
-        var webhook = host.Services.GetRequiredService<TelegramWebhook>();
+        var webhook = host.Services.GetRequiredService<TelegramBotHost>();
         await host.StartAsync();
 
         Task stop = null;
@@ -503,7 +590,7 @@ public class WebhookTests
         Assert.Equal(1, state.BulkSaves);
     }
 
-    private static async Task<int?> SendToExample(TelegramWebhook webhook, StringValues secret, int updateId = 1,
+    private static async Task<int?> SendToExample(TelegramBotHost webhook, StringValues secret, int updateId = 1,
                                                    string body = null, string contentType = "application/json")
     {
         var request = new DefaultHttpContext().Request;
