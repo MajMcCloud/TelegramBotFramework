@@ -219,16 +219,18 @@ public interface IBotBaseBuilder
     IBotBaseBuilder UseLanguage(Localization language);
 
     /// <summary>
-    ///     Receives updates via a Telegram webhook. The HTTP host can verify the secret with
-    ///     <see cref="BotBase.IsValidWebhookSecret" /> and pass updates to <see cref="BotBase.HandleUpdateAsync" />.
+    ///     Registers a Telegram webhook on startup. The HTTP host verifies the secret with
+    ///     <see cref="BotBase.IsValidWebhookSecret" /> and passes updates to <see cref="BotBase.HandleUpdateAsync" />.
     /// </summary>
     /// <param name="url">The public HTTPS URL that receives Telegram updates.</param>
     /// <param name="secretToken">The value Telegram sends in the X-Telegram-Bot-Api-Secret-Token header.</param>
     /// <param name="maxConnections">The optional maximum number of simultaneous delivery connections (1–100).</param>
     /// <param name="deleteOnStop">Whether to remove the webhook from Telegram when the bot stops.</param>
     /// <param name="certificateFactory">Optional factory for a fresh public certificate stream on each start.</param>
+    /// <param name="listenUrl">Optional local HTTP address for the host. The host controls the listener.</param>
     IBotBaseBuilder WithWebhook(string url, string secretToken, int? maxConnections = null,
-                                bool deleteOnStop = false, Func<InputFileStream> certificateFactory = null);
+                                bool deleteOnStop = false, Func<InputFileStream> certificateFactory = null,
+                                string listenUrl = null);
 
     /// <summary>
     ///     Handles each polled update on the thread pool instead of a single thread.

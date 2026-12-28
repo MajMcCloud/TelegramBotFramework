@@ -159,6 +159,16 @@ public sealed class BotBase
     }
 
     /// <summary>
+    ///     The path of the public webhook URL, without its query string, or null when polling.
+    /// </summary>
+    public string WebhookPath => _webhook?.Path;
+
+    /// <summary>
+    ///     The optional local HTTP address configured for the host. Only the public URL is registered with Telegram.
+    /// </summary>
+    public string WebhookListenUrl => _webhook?.ListenUrl;
+
+    /// <summary>
     ///     Checks whether the supplied X-Telegram-Bot-Api-Secret-Token header value matches the configured secret.
     ///     The HTTP host should reject requests with a missing header or multiple header values.
     /// </summary>

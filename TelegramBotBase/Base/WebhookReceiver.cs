@@ -26,9 +26,10 @@ internal sealed class WebhookReceiver
     private TaskCompletionSource<bool> _drained;
 
     internal WebhookReceiver(string url, string secretToken, int? maxConnections, bool deleteOnStop,
-                             Func<InputFileStream> certificateFactory)
+                             Func<InputFileStream> certificateFactory, string listenUrl)
     {
         _url = url;
+        ListenUrl = listenUrl;
         _secretToken = secretToken;
         _secretBytes = Encoding.UTF8.GetBytes(secretToken ?? string.Empty);
         _maxConnections = maxConnections;
@@ -36,11 +37,21 @@ internal sealed class WebhookReceiver
         _certificateFactory = certificateFactory;
     }
 
+    internal string ListenUrl { get; }
+    internal string Path => new Uri(_url).AbsolutePath;
+
     internal void Validate(ICollection<string> errors)
     {
         if (!Uri.TryCreate(_url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
         {
             errors.Add("Webhook URL must be an absolute HTTPS URL.");
+        }
+
+        if (ListenUrl != null && (!Uri.TryCreate(ListenUrl, UriKind.Absolute, out var address) ||
+                                  address.Scheme != Uri.UriSchemeHttp || address.PathAndQuery != "/" ||
+                                  address.Fragment.Length != 0 || address.UserInfo.Length != 0))
+        {
+            errors.Add("Webhook listener must be an HTTP address without a path, query or fragment.");
         }
 
         if (string.IsNullOrEmpty(_secretToken) || _secretToken.Length > MaxSecretLength ||

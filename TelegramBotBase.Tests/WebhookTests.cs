@@ -41,6 +41,48 @@ public class WebhookTests
     }
 
     [Theory]
+    [InlineData("https://127.0.0.1:9000")]
+    [InlineData("http://127.0.0.1:9000/hook")]
+    [InlineData("http://127.0.0.1:9000?key=value")]
+    [InlineData("http://user@localhost:9000")]
+    public void Build_RejectsInvalidLocalListenerAddresses(string listenUrl)
+    {
+        var builder = BotBaseBuilder.Create(BotToken)
+                                    .WithStartForm<TrackingForm>()
+                                    .WithWebhook(Url, Secret, listenUrl: listenUrl);
+
+        var error = Assert.Throws<BotBaseBuilderException>(() => builder.Build());
+        Assert.Contains(error.Errors, message => message.Contains("Webhook listener"));
+    }
+
+    [Fact]
+    public async Task Webhook_ExposesLocalAddressAndRegistersOnlyPublicUrl()
+    {
+        using var api = new TestTelegramApi();
+        using var httpClient = new HttpClient(api);
+        const string publicUrl = "https://example.com/custom/hook?source=bot";
+        const string listenUrl = "http://127.0.0.1:9000";
+        var bot = CreateBuilder(httpClient, new TestMessageLoop())
+                  .WithWebhook(publicUrl, Secret, listenUrl: listenUrl)
+                  .Build();
+
+        Assert.Equal("/custom/hook", bot.WebhookPath);
+        Assert.Equal(listenUrl, bot.WebhookListenUrl);
+        await bot.Start();
+        try
+        {
+            var registration = Assert.Single(api.Requests);
+            using var body = JsonDocument.Parse(registration.Body);
+            Assert.Equal(publicUrl, body.RootElement.GetProperty("url").GetString());
+            Assert.DoesNotContain(listenUrl, registration.Body);
+        }
+        finally
+        {
+            await bot.Stop();
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task StartAndStop_UseWebhookRegistrationInsteadOfPolling(bool deleteOnStop)
@@ -53,6 +95,7 @@ public class WebhookTests
                   .Build();
         bot.Client.AllowedUpdates = [UpdateType.Message, UpdateType.CallbackQuery];
 
+        Assert.Null(bot.WebhookListenUrl);
         Assert.True(bot.IsValidWebhookSecret(Secret));
         Assert.False(bot.IsValidWebhookSecret(null));
         Assert.False(bot.IsValidWebhookSecret("Webhook_secret-42"));
@@ -189,6 +232,8 @@ public class WebhookTests
         using var httpClient = new HttpClient(api);
         var bot = CreateBuilder(httpClient, new TestMessageLoop()).Build();
 
+        Assert.Null(bot.WebhookPath);
+        Assert.Null(bot.WebhookListenUrl);
         Assert.False(bot.IsValidWebhookSecret(Secret));
         await bot.Start();
         try
