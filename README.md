@@ -306,7 +306,7 @@ The language is applied to `Default.Language` when `Build()` is called.
 
 ### Receiving updates by webhook
 
-Configure the public HTTPS URL and a separate webhook secret. `Start()` registers the public URL with Telegram. Your HTTP host receives the POST requests.
+Pass the public HTTPS URL and a separate webhook secret. `Start()` opens a local HTTP listener, registers the public URL with Telegram and handles incoming updates automatically.
 
 ```csharp
 var bot = BotBaseBuilder.Create(apiKey)
@@ -318,11 +318,11 @@ var bot = BotBaseBuilder.Create(apiKey)
 await bot.Start();
 ```
 
-Behind a reverse proxy, use `bot.WebhookListenUrl` to configure the local server and `bot.WebhookPath` to map `/telegram/updates`. The optional `listenUrl` defaults to `null`. It stores the local HTTP address for your host. The framework leaves opening the port to your server.
+`listenUrl` defaults to `http://127.0.0.1:8080`. Configure your HTTPS reverse proxy to forward POST requests to that address or your chosen port. Preserve the public path (`/telegram/updates` in this example) and Telegram's secret header. The bot checks the secret, reads the JSON and dispatches the update before responding.
 
-Require exactly one `X-Telegram-Bot-Api-Secret-Token` header and verify it with `bot.IsValidWebhookSecret(value)` before reading the body. Deserialize the JSON as a `Telegram.Bot.Types.Update` using `Telegram.Bot.JsonBotAPI.Options` and call `await bot.HandleUpdateAsync(update)`. See the [example HTTP handler](Examples/BotAndWebApplication/BotStuff/TelegramWebhook.cs).
+If your app already hosts the endpoint, pass `listenUrl: null`. Require exactly one `X-Telegram-Bot-Api-Secret-Token` header and return the status from `await bot.HandleWebhookAsync(secret, requestBody)`. For an existing queue, continue using `bot.IsValidWebhookSecret(value)` and `bot.HandleUpdateAsync(update)` as in the [web example](Examples/BotAndWebApplication/BotStuff/TelegramWebhook.cs).
 
-`bot.Stop()` keeps the webhook registered by default. To switch back to polling, configure `deleteOnStop: true` before starting the bot or call Telegram's `DeleteWebhook` before polling.
+`await bot.Stop()` closes the listener after active updates finish. Telegram keeps the webhook registered by default. To switch back to polling, configure `deleteOnStop: true` before starting the bot or call Telegram's `DeleteWebhook` before polling.
 
 ### Validation
 
