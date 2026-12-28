@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace TelegramBotBase.Extensions.AspNetCore;
 
@@ -37,9 +36,8 @@ public static class TelegramBotServiceCollectionExtensions
         }
 
         services.AddSingleton(factory);
-        services.AddSingleton(provider => new TelegramBotHost(provider.GetRequiredService<BotBase>(),
-            provider.GetRequiredService<ILogger<TelegramWebhook>>(),
-            path, beforeStart, beforeStop));
+        services.AddSingleton(provider => new TelegramBotHost(
+            provider.GetRequiredService<BotBase>(), path, beforeStart, beforeStop));
         services.AddSingleton<IHostedService>(provider => provider.GetRequiredService<TelegramBotHost>());
         services.AddSingleton<IStartupFilter>(provider => provider.GetRequiredService<TelegramBotHost>());
         return services;

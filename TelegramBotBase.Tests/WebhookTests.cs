@@ -4,10 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Primitives;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -524,105 +521,62 @@ public class WebhookTests
     }
 
     [Fact]
-    public async Task AspNetCore_AuthenticatesAndBoundsDeliveryThenDrainsBeforeSaving()
+    public async Task AspNetCore_WaitsForDispatchBeforeRespondingAndSavingSessions()
     {
         using var api = new TestTelegramApi();
-        using var httpClient = new HttpClient(api);
+        using var telegram = new HttpClient(api);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var unblock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var received = new ConcurrentQueue<(int UpdateId, long DeviceId, string Text)>();
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var loop = new TestMessageLoop
         {
             Handler = async (_, _, update) =>
             {
-                received.Enqueue((update.RawData.Id, update.DeviceId, update.Message.Text));
-                started.TrySetResult();
-                await unblock.Task;
+                started.SetResult();
+                await finish.Task;
             }
         };
         var state = new MemoryStateMachine();
-        var bot = CreateBuilder(httpClient, loop).WithWebhook(Url, Secret, listenUrl: null).UseSerialization(state).Build();
-        var builder = Host.CreateApplicationBuilder();
+        var bot = CreateBuilder(telegram, loop)
+            .WithWebhook("https://example.com/custom/hook", Secret)
+            .UseSerialization(state)
+            .Build();
+        var builder = WebApplication.CreateBuilder();
+        var address = GetLocalAddress();
+        builder.WebHost.UseUrls(address);
         builder.Services.AddTelegramBot(bot);
-        using var host = builder.Build();
-        var webhook = host.Services.GetRequiredService<TelegramBotHost>();
-        await host.StartAsync();
+        await using var app = builder.Build();
+        using var client = new HttpClient { BaseAddress = new Uri(address), Timeout = TestTimeout };
+        await app.StartAsync();
 
         Task stop = null;
-        var accepted = new List<int>();
         try
         {
-            Assert.Equal(StatusCodes.Status401Unauthorized, await SendToExample(webhook, StringValues.Empty));
-            Assert.Equal(StatusCodes.Status401Unauthorized, await SendToExample(webhook, "wrong"));
-            Assert.Equal(StatusCodes.Status401Unauthorized, await SendToExample(webhook, new[] { Secret, Secret }));
-            Assert.Equal(StatusCodes.Status415UnsupportedMediaType,
-                         await SendToExample(webhook, Secret, contentType: "text/plain"));
-            Assert.Equal(StatusCodes.Status400BadRequest, await SendToExample(webhook, Secret, body: "{"));
-            Assert.Equal(StatusCodes.Status400BadRequest, await SendToExample(webhook, Secret, body: "{}"));
+            Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(client, null));
+            Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(client, ["wrong"]));
+            Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(client, [Secret, Secret]));
+            Assert.Equal(HttpStatusCode.UnsupportedMediaType, await PostAsync(client, [Secret], "{}", "text/plain"));
+            Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(client, [Secret], "{"));
+            Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(client, [Secret], "{}"));
+            Assert.Equal(0, loop.Invocations);
 
-            Assert.Equal(StatusCodes.Status200OK, await SendToExample(webhook, Secret, updateId: 1));
-            accepted.Add(1);
+            var response = PostAsync(client, [Secret]);
             await started.Task.WaitAsync(TestTimeout);
-
-            const int capacityProbeLimit = 120;
-            for (var id = 2; id <= capacityProbeLimit; id++)
-            {
-                var status = await SendToExample(webhook, Secret, updateId: id);
-                if (status == StatusCodes.Status503ServiceUnavailable)
-                {
-                    break;
-                }
-
-                Assert.Equal(StatusCodes.Status200OK, status);
-                accepted.Add(id);
-            }
-
-            Assert.InRange(accepted.Count, 2, capacityProbeLimit - 1);
-            stop = host.StopAsync();
+            Assert.False(response.IsCompleted);
+            stop = app.StopAsync();
             Assert.False(stop.IsCompleted);
             Assert.Equal(0, state.BulkSaves);
-            Assert.Equal(StatusCodes.Status503ServiceUnavailable, await SendToExample(webhook, Secret, updateId: 121));
+
+            finish.SetResult();
+            Assert.Equal(HttpStatusCode.OK, await response);
         }
         finally
         {
-            unblock.TrySetResult();
-            await (stop ?? host.StopAsync()).WaitAsync(TestTimeout);
+            finish.TrySetResult();
+            await (stop ?? app.StopAsync()).WaitAsync(TestTimeout);
         }
 
-        Assert.Equal(accepted, received.Select(update => update.UpdateId).Order());
-        Assert.All(received, update =>
-        {
-            Assert.Equal(42, update.DeviceId);
-            Assert.Equal("hello", update.Text);
-        });
+        Assert.Equal(1, loop.Invocations);
         Assert.Equal(1, state.BulkSaves);
-    }
-
-    private static async Task<int?> SendToExample(TelegramBotHost webhook, StringValues secret, int updateId = 1,
-                                                   string body = null, string contentType = "application/json")
-    {
-        var request = new DefaultHttpContext().Request;
-        request.ContentType = contentType;
-        if (secret.Count > 0)
-        {
-            request.Headers["X-Telegram-Bot-Api-Secret-Token"] = secret;
-        }
-
-        body ??= $$"""
-                 {
-                   "update_id": {{updateId}},
-                   "message": {
-                     "message_id": 1,
-                     "date": 1,
-                     "chat": {"id": 42, "type": "private"},
-                     "text": "hello"
-                   }
-                 }
-                 """;
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(body));
-        request.Body = stream;
-        var result = await webhook.HandleAsync(request);
-        return Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode;
     }
 
     private static string GetLocalAddress()

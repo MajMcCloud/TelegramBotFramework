@@ -44,7 +44,7 @@ The extension handles matching POSTs before the app's middleware. It verifies th
 
 ### Delivery and shutdown
 
-The endpoint returns HTTP 200 after accepting an update into a bounded in-memory queue of 100 items. Four workers dispatch updates. A full or closing queue returns HTTP 503 so Telegram can retry. A process crash can lose acknowledged updates. Graceful shutdown drains the queue before saving sessions. To remove the webhook on shutdown, pass `deleteOnStop: true` to `WithWebhook`.
+The extension passes the request to `BotBase.HandleWebhookAsync`. Core validates the secret and content type, parses the update and waits for the message loop before returning HTTP 200. Requests received while the bot is unavailable return HTTP 503. On shutdown, `bot.Stop()` waits for admitted updates before saving sessions. To remove the webhook on shutdown, pass `deleteOnStop: true` to `WithWebhook`.
 
 ## Polling and dependency injection
 
@@ -60,6 +60,6 @@ builder.Services.AddTelegramBot(services => BotBaseBuilder.Create(apiKey)
     beforeStop: bot => bot.SentToAll("Bot will shut down now."));
 ```
 
-Both callbacks are optional. The host awaits `beforeStart` before starting the bot and `beforeStop` after draining webhook work and before stopping the bot. Inject `BotBase` into a controller, Razor Page or service to use the registered instance.
+Both callbacks are optional. The host awaits `beforeStart` before starting the bot and `beforeStop` before calling `bot.Stop()`. Inject `BotBase` into a controller, Razor Page or service to use the registered instance.
 
 For a standalone console bot, use the core package's `WithWebhook` and `await bot.Start()` to run the built-in HTTP listener.

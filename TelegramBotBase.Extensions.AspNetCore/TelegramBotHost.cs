@@ -5,24 +5,21 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
+using TelegramBotBase.Base;
 
 namespace TelegramBotBase.Extensions.AspNetCore;
 
 internal sealed class TelegramBotHost : IHostedLifecycleService, IStartupFilter
 {
     private readonly BotBase _bot;
-    private readonly ILogger<TelegramWebhook> _logger;
     private readonly PathString _path;
     private readonly Func<BotBase, Task>? _beforeStart;
     private readonly Func<BotBase, Task>? _beforeStop;
-    private volatile TelegramWebhook? _webhook;
 
-    internal TelegramBotHost(BotBase bot, ILogger<TelegramWebhook> logger, string? path,
+    internal TelegramBotHost(BotBase bot, string? path,
                              Func<BotBase, Task>? beforeStart, Func<BotBase, Task>? beforeStop)
     {
         _bot = bot;
-        _logger = logger;
         _beforeStart = beforeStart;
         _beforeStop = beforeStop;
         if (path != null && (path.Length == 0 || path[0] != '/' || path.Contains('?') || path.Contains('#')))
@@ -52,8 +49,7 @@ internal sealed class TelegramBotHost : IHostedLifecycleService, IStartupFilter
                         return;
                     }
 
-                    var result = await HandleAsync(context.Request);
-                    await result.ExecuteAsync(context);
+                    await HandleWebhookAsync(context);
                 });
             }
 
@@ -61,12 +57,13 @@ internal sealed class TelegramBotHost : IHostedLifecycleService, IStartupFilter
         };
     }
 
-    internal Task<IResult> HandleAsync(HttpRequest request)
+    private async Task HandleWebhookAsync(HttpContext context)
     {
-        var webhook = _webhook;
-        return webhook == null
-            ? Task.FromResult(Results.StatusCode(StatusCodes.Status503ServiceUnavailable))
-            : webhook.HandleAsync(request);
+        var request = context.Request;
+        var secrets = request.Headers[WebhookReceiver.SecretHeader];
+        var secret = secrets.Count == 1 ? secrets[0] : null;
+        var status = await _bot.HandleWebhookAsync(secret, request.Body, request.ContentType, context.RequestAborted);
+        context.Response.StatusCode = (int)status;
     }
 
     public async Task StartedAsync(CancellationToken cancellationToken)
@@ -77,25 +74,12 @@ internal sealed class TelegramBotHost : IHostedLifecycleService, IStartupFilter
         }
 
         await _bot.StartAsync(cancellationToken, useEmbeddedListener: false);
-        if (_path.HasValue)
-        {
-            var webhook = new TelegramWebhook(_bot, _logger);
-            webhook.Start();
-            _webhook = webhook;
-        }
     }
 
     public async Task StoppingAsync(CancellationToken cancellationToken)
     {
-        var webhook = _webhook;
-        _webhook = null;
         try
         {
-            if (webhook != null)
-            {
-                await webhook.StopAsync();
-            }
-
             if (_beforeStop != null)
             {
                 await _beforeStop(_bot);

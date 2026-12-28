@@ -13,7 +13,7 @@
 @if (usesWebhook)
 {
     <p>Telegram sends messages and button clicks to <code>POST @Bot.WebhookPath</code>.
-       The endpoint checks the secret header and queues each update for the bot.</p>
+       The bot checks the secret header and processes each update before responding.</p>
 }
 
 <p>Open your bot in Telegram and send <code>/start</code>. Tap <strong>Increase!</strong>
