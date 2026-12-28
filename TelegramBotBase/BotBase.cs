@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Bot;
@@ -164,7 +166,7 @@ public sealed class BotBase
     public string WebhookPath => _webhook?.Path;
 
     /// <summary>
-    ///     The optional local HTTP address configured for the host. Only the public URL is registered with Telegram.
+    ///     The local HTTP listener address, or null for polling or a custom HTTP host.
     /// </summary>
     public string WebhookListenUrl => _webhook?.ListenUrl;
 
@@ -175,6 +177,29 @@ public sealed class BotBase
     public bool IsValidWebhookSecret(string secretToken)
     {
         return _webhook?.IsValidSecret(secretToken) == true;
+    }
+
+    /// <summary>
+    ///     Validates the secret and reads a Telegram JSON update from a custom HTTP host.
+    ///     The caller owns the stream and must reject duplicate secret headers.
+    /// </summary>
+    /// <returns>The HTTP status to send to Telegram.</returns>
+    public async Task<HttpStatusCode> HandleWebhookAsync(string secretToken, Stream requestBody,
+                                                   CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requestBody);
+        if (_webhook == null)
+        {
+            throw new InvalidOperationException("The bot is not configured to receive webhook updates.");
+        }
+
+        if (!_webhook.IsValidSecret(secretToken))
+        {
+            return HttpStatusCode.Unauthorized;
+        }
+
+        var update = await WebhookReceiver.ReadUpdateAsync(requestBody, cancellationToken);
+        return await _webhook.DispatchAsync(Client, update, cancellationToken);
     }
 
     /// <summary>
