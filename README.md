@@ -320,7 +320,9 @@ await bot.Start();
 
 `listenUrl` defaults to `http://127.0.0.1:8080`. Configure your HTTPS reverse proxy to forward POST requests to that address or your chosen port. Preserve the public path (`/telegram/updates` in this example) and Telegram's secret header. The bot checks the secret, reads the JSON and dispatches the update before responding.
 
-If your app already hosts the endpoint, pass `listenUrl: null`. Require exactly one `X-Telegram-Bot-Api-Secret-Token` header and return the status from `await bot.HandleWebhookAsync(secret, requestBody)`. For an existing queue, continue using `bot.IsValidWebhookSecret(value)` and `bot.HandleUpdateAsync(update)` as in the [web example](Examples/BotAndWebApplication/BotStuff/TelegramWebhook.cs).
+For ASP.NET Core, use [TelegramBotBase.Extensions.AspNetCore](TelegramBotBase.Extensions.AspNetCore/README.md). `builder.Services.AddTelegramBot(bot)` manages the bot lifecycle and uses the app's server for webhooks.
+
+For a custom HTTP host, pass `listenUrl: null`. Require exactly one `X-Telegram-Bot-Api-Secret-Token` header and return the status from `await bot.HandleWebhookAsync(secret, requestBody)`.
 
 `await bot.Stop()` closes the listener after active updates finish. Telegram keeps the webhook registered by default. To switch back to polling, configure `deleteOnStop: true` before starting the bot or call Telegram's `DeleteWebhook` before polling.
 
