@@ -227,6 +227,10 @@ public class WebhookTests
         {
             using var body = new MemoryStream(Encoding.UTF8.GetBytes(UpdateJson));
             Assert.Equal(HttpStatusCode.Unauthorized, await bot.HandleWebhookAsync("wrong", body));
+            Assert.Equal(HttpStatusCode.Unauthorized,
+                         await bot.HandleWebhookAsync("wrong", body, "text/plain", default));
+            Assert.Equal(HttpStatusCode.UnsupportedMediaType,
+                         await bot.HandleWebhookAsync(Secret, body, "text/plain", default));
             Assert.Equal(0, body.Position);
             Assert.Equal(HttpStatusCode.OK, await bot.HandleWebhookAsync(Secret, body));
             Assert.True(body.CanRead);
@@ -236,6 +240,10 @@ public class WebhookTests
         {
             await bot.Stop();
         }
+
+        using var lateBody = new MemoryStream(Encoding.UTF8.GetBytes(UpdateJson));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await bot.HandleWebhookAsync(Secret, lateBody));
+        Assert.Equal(1, loop.Invocations);
     }
 
     private const string UpdateJson = """

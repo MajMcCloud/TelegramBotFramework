@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,7 +9,6 @@ namespace TelegramBotBase.Base;
 
 internal sealed class WebhookHttpListener
 {
-    private const string SecretHeader = "X-Telegram-Bot-Api-Secret-Token";
     private const int WorkerCount = 4;
     private readonly HttpListener _listener = new();
     private readonly WebhookReceiver _receiver;
@@ -108,21 +106,9 @@ internal sealed class WebhookHttpListener
             return HttpStatusCode.MethodNotAllowed;
         }
 
-        var secrets = request.Headers.GetValues(SecretHeader);
-        if (secrets is not { Length: 1 } || !_receiver.IsValidSecret(secrets[0]))
-        {
-            return HttpStatusCode.Unauthorized;
-        }
-
-        if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var type) ||
-            !string.Equals(type.MediaType, "application/json", StringComparison.OrdinalIgnoreCase))
-        {
-            return HttpStatusCode.UnsupportedMediaType;
-        }
-
-        // HttpListener can leave a socket read pending after cancellation. Abort the response on shutdown.
-        var read = WebhookReceiver.ReadUpdateAsync(request.InputStream, _shutdown.Token);
-        var update = await read.WaitAsync(_shutdown.Token);
-        return await _receiver.DispatchAsync(_client, update, _shutdown.Token);
+        var secrets = request.Headers.GetValues(WebhookReceiver.SecretHeader);
+        var secret = secrets is { Length: 1 } ? secrets[0] : null;
+        return await _receiver.HandleRequestAsync(_client, secret, request.InputStream, request.ContentType,
+                                                  _shutdown.Token);
     }
 }
