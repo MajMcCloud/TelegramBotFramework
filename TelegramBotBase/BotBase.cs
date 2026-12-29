@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Bot;
@@ -159,12 +161,50 @@ public sealed class BotBase
     }
 
     /// <summary>
+    ///     The path of the public webhook URL, without its query string, or null when polling.
+    /// </summary>
+    public string WebhookPath => _webhook?.Path;
+
+    /// <summary>
+    ///     The local HTTP listener address, or null for polling or a custom HTTP host.
+    /// </summary>
+    public string WebhookListenUrl => _webhook?.ListenUrl;
+
+    /// <summary>
     ///     Checks whether the supplied X-Telegram-Bot-Api-Secret-Token header value matches the configured secret.
     ///     The HTTP host should reject requests with a missing header or multiple header values.
     /// </summary>
     public bool IsValidWebhookSecret(string secretToken)
     {
         return _webhook?.IsValidSecret(secretToken) == true;
+    }
+
+    /// <summary>
+    ///     Validates the secret and reads a Telegram JSON update from a custom HTTP host.
+    ///     The caller owns the stream and must reject duplicate secret headers.
+    /// </summary>
+    /// <returns>The HTTP status to send to Telegram.</returns>
+    public Task<HttpStatusCode> HandleWebhookAsync(string secretToken, Stream requestBody,
+                                                   CancellationToken cancellationToken = default)
+    {
+        return HandleWebhookAsync(secretToken, requestBody, "application/json", cancellationToken);
+    }
+
+    /// <summary>
+    ///     Handles a webhook request and checks the content type supplied by the HTTP host.
+    ///     Pass null for a missing or repeated secret header.
+    /// </summary>
+    /// <returns>The HTTP status to send to Telegram.</returns>
+    public Task<HttpStatusCode> HandleWebhookAsync(string secretToken, Stream requestBody, string contentType,
+                                                   CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(requestBody);
+        if (_webhook == null)
+        {
+            throw new InvalidOperationException("The bot is not configured to receive webhook updates.");
+        }
+
+        return _webhook.HandleRequestAsync(Client, secretToken, requestBody, contentType, cancellationToken);
     }
 
     /// <summary>

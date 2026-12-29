@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Bot;
@@ -12,6 +16,7 @@ namespace TelegramBotBase.Base;
 
 internal sealed class WebhookReceiver
 {
+    internal const string SecretHeader = "X-Telegram-Bot-Api-Secret-Token";
     private const int MaxSecretLength = 256;
 
     private readonly string _url;
@@ -22,13 +27,15 @@ internal sealed class WebhookReceiver
     private readonly Func<InputFileStream> _certificateFactory;
 
     private readonly Dictionary<long, DeviceUpdates> _devices = new();
+    private WebhookHttpListener _listener;
     private bool _acceptingUpdates;
     private TaskCompletionSource<bool> _drained;
 
     internal WebhookReceiver(string url, string secretToken, int? maxConnections, bool deleteOnStop,
-                             Func<InputFileStream> certificateFactory)
+                             Func<InputFileStream> certificateFactory, string listenUrl)
     {
         _url = url;
+        ListenUrl = listenUrl;
         _secretToken = secretToken;
         _secretBytes = Encoding.UTF8.GetBytes(secretToken ?? string.Empty);
         _maxConnections = maxConnections;
@@ -36,11 +43,21 @@ internal sealed class WebhookReceiver
         _certificateFactory = certificateFactory;
     }
 
+    internal string ListenUrl { get; }
+    internal string Path => new Uri(_url).AbsolutePath;
+
     internal void Validate(ICollection<string> errors)
     {
         if (!Uri.TryCreate(_url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
         {
             errors.Add("Webhook URL must be an absolute HTTPS URL.");
+        }
+
+        if (ListenUrl != null && (!Uri.TryCreate(ListenUrl, UriKind.Absolute, out var address) ||
+                                  address.Scheme != Uri.UriSchemeHttp || address.PathAndQuery != "/" ||
+                                  address.Fragment.Length != 0 || address.UserInfo.Length != 0 || address.Port == 0))
+        {
+            errors.Add("Webhook listener must be an HTTP address with a nonzero port and no credentials, path, query or fragment.");
         }
 
         if (string.IsNullOrEmpty(_secretToken) || _secretToken.Length > MaxSecretLength ||
@@ -56,6 +73,12 @@ internal sealed class WebhookReceiver
         }
     }
 
+    private static bool IsJsonContentType(string contentType)
+    {
+        return MediaTypeHeaderValue.TryParse(contentType, out var type) &&
+               string.Equals(type.MediaType, "application/json", StringComparison.OrdinalIgnoreCase);
+    }
+
     internal bool IsValidSecret(string secretToken)
     {
         return secretToken is { Length: > 0 and <= MaxSecretLength } &&
@@ -64,22 +87,49 @@ internal sealed class WebhookReceiver
 
     internal async Task Start(MessageClient client, CancellationToken cancellationToken)
     {
-        var certificate = _certificateFactory?.Invoke();
-        using (certificate?.Content)
+        if (ListenUrl != null)
         {
-            await client.TelegramClient.SetWebhook(_url, certificate: certificate, maxConnections: _maxConnections,
-                                                   allowedUpdates: client.AllowedUpdates,
-                                                   dropPendingUpdates: client.DropPendingUpdates,
-                                                   secretToken: _secretToken, cancellationToken: cancellationToken);
+            _listener = new WebhookHttpListener(this, client);
+        }
+
+        try
+        {
+            var certificate = _certificateFactory?.Invoke();
+            using (certificate?.Content)
+            {
+                await client.TelegramClient.SetWebhook(_url, certificate: certificate, maxConnections: _maxConnections,
+                                                       allowedUpdates: client.AllowedUpdates,
+                                                       dropPendingUpdates: client.DropPendingUpdates,
+                                                       secretToken: _secretToken, cancellationToken: cancellationToken);
+            }
+        }
+        catch
+        {
+            _listener?.Close();
+            _listener = null;
+            throw;
         }
 
         lock (_devices)
         {
             _acceptingUpdates = true;
         }
+
+        _listener?.Receive();
     }
 
-    internal Task Drain()
+    internal async Task Drain()
+    {
+        if (_listener != null)
+        {
+            await _listener.StopAsync();
+            _listener = null;
+        }
+
+        await DrainDevices();
+    }
+
+    private Task DrainDevices()
     {
         lock (_devices)
         {
@@ -99,7 +149,51 @@ internal sealed class WebhookReceiver
         return _deleteOnStop ? client.TelegramClient.DeleteWebhook() : Task.CompletedTask;
     }
 
+    internal async Task<HttpStatusCode> HandleRequestAsync(MessageClient client, string secretToken, Stream body,
+                                                           string contentType, CancellationToken cancellationToken)
+    {
+        if (!IsValidSecret(secretToken))
+        {
+            return HttpStatusCode.Unauthorized;
+        }
+
+        if (!IsJsonContentType(contentType))
+        {
+            return HttpStatusCode.UnsupportedMediaType;
+        }
+
+        Update update;
+        try
+        {
+            var read = JsonSerializer.DeserializeAsync<Update>(body, JsonBotAPI.Options, cancellationToken);
+            // HttpListener can leave a socket read pending after cancellation. The listener aborts it on shutdown.
+            update = _listener == null ? await read : await read.AsTask().WaitAsync(cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return HttpStatusCode.BadRequest;
+        }
+
+        if (update is not { Id: > 0 })
+        {
+            return HttpStatusCode.BadRequest;
+        }
+
+        return await TryHandleUpdateAsync(client, update, cancellationToken)
+            ? HttpStatusCode.OK
+            : HttpStatusCode.ServiceUnavailable;
+    }
+
     internal async Task HandleUpdateAsync(MessageClient client, Update update, CancellationToken cancellationToken)
+    {
+        if (!await TryHandleUpdateAsync(client, update, cancellationToken))
+        {
+            throw new InvalidOperationException("The bot is not receiving webhook updates.");
+        }
+    }
+
+    private async Task<bool> TryHandleUpdateAsync(MessageClient client, Update update,
+                                                  CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -110,7 +204,7 @@ internal sealed class WebhookReceiver
         {
             if (!_acceptingUpdates)
             {
-                throw new InvalidOperationException("The bot is not receiving webhook updates.");
+                return false;
             }
 
             if (!_devices.TryGetValue(deviceId, out device))
@@ -152,6 +246,8 @@ internal sealed class WebhookReceiver
                 }
             }
         }
+
+        return true;
     }
 
     private sealed class DeviceUpdates

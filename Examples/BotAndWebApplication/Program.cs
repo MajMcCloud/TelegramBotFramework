@@ -23,7 +23,8 @@ internal class Program
         if (useWebhook)
         {
             botBuilder.WithWebhook(webhookUrl ?? throw new InvalidOperationException("Telegram:WebhookUrl is not set."),
-                                   webhookSecret ?? throw new InvalidOperationException("Telegram:WebhookSecret is not set."));
+                                   webhookSecret ?? throw new InvalidOperationException("Telegram:WebhookSecret is not set."),
+                                   listenUrl: null);
             builder.Services.AddSingleton<TelegramWebhook>();
         }
         else
