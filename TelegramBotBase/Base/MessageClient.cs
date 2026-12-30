@@ -32,6 +32,8 @@ public class MessageClient
 
     public ITelegramBotClient TelegramClient { get; set; }
 
+    internal bool UsesWebhook { get; set; }
+
     public UpdateType[] AllowedUpdates { get; set; } = Update.AllTypes;
 
 
