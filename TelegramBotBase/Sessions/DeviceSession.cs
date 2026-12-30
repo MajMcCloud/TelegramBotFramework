@@ -265,7 +265,7 @@ public class DeviceSession : IDeviceSession
         }
         
         var t = this.Dispatch(a => a.SendMessage(deviceId, text, parseMode, 
-                                        replyParameters: new ReplyParameters() { MessageId = replyTo}, 
+                                        replyParameters: ReplyTo(replyTo),
                                         replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -273,6 +273,11 @@ public class DeviceSession : IDeviceSession
         await OnMessageSent(new MessageSentEventArgs(await t, o));
 
         return await t;
+    }
+
+    private static ReplyParameters ReplyTo(int replyTo)
+    {
+        return replyTo == 0 ? null : new ReplyParameters { MessageId = replyTo };
     }
 
     /// <summary>
@@ -326,7 +331,7 @@ public class DeviceSession : IDeviceSession
         }
         
         var t = this.Dispatch(a => a.SendMessage(DeviceId, text, parseMode, 
-                                        replyParameters: new ReplyParameters { MessageId = replyTo },
+                                        replyParameters: ReplyTo(replyTo),
                                         replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -367,7 +372,7 @@ public class DeviceSession : IDeviceSession
         }
 
         var t = this.Dispatch(a => a.SendMessage(DeviceId, text, parseMode, 
-                                        replyParameters: new ReplyParameters() { MessageId = replyTo }, 
+                                        replyParameters: ReplyTo(replyTo),
                                         replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -399,7 +404,7 @@ public class DeviceSession : IDeviceSession
         InlineKeyboardMarkup markup = buttons;
 
         var t = this.Dispatch(a => a.SendPhoto(DeviceId, file, caption, parseMode, 
-                                        replyParameters: new ReplyParameters() { MessageId = replyTo }, 
+                                        replyParameters: ReplyTo(replyTo),
                                         replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -431,7 +436,7 @@ public class DeviceSession : IDeviceSession
         InlineKeyboardMarkup markup = buttons;
 
         var t = this.Dispatch(a => a.SendVideo(DeviceId, file, caption: caption, parseMode: parseMode,
-                                          replyParameters: new ReplyParameters() { MessageId = replyTo }, 
+                                          replyParameters: ReplyTo(replyTo),
                                           replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -461,7 +466,7 @@ public class DeviceSession : IDeviceSession
         InlineKeyboardMarkup markup = buttons;
 
         var t = this.Dispatch(a => a.SendVideo(DeviceId, InputFile.FromUri(url), parseMode: parseMode,
-                                          replyParameters: new ReplyParameters() { MessageId = replyTo }, 
+                                          replyParameters: ReplyTo(replyTo),
                                           replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -496,7 +501,7 @@ public class DeviceSession : IDeviceSession
         var fts = InputFile.FromStream(ms, filename);
 
         var t = this.Dispatch(a => a.SendVideo(DeviceId, fts, parseMode: parseMode, 
-                                        replyParameters: new ReplyParameters { MessageId = replyTo }, 
+                                        replyParameters: ReplyTo(replyTo),
                                         replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -533,7 +538,7 @@ public class DeviceSession : IDeviceSession
         var fts = InputFile.FromStream(fs, filename);
 
         var t = this.Dispatch(a => a.SendVideo(DeviceId, fts, parseMode: parseMode, 
-                                        replyParameters: new ReplyParameters() { MessageId = replyTo }, 
+                                        replyParameters: ReplyTo(replyTo),
                                         replyMarkup: markup, disableNotification: disableNotification), priority: priority);
 
         var o = GetOrigin(new StackTrace());
@@ -615,7 +620,7 @@ public class DeviceSession : IDeviceSession
         
         var t = this.Dispatch(a => a.SendDocument(DeviceId, document, caption, replyMarkup: markup,
                                         disableNotification: disableNotification, 
-                                        replyParameters: new ReplyParameters { MessageId = replyTo }), priority: priority);
+                                        replyParameters: ReplyTo(replyTo)), priority: priority);
 
         var o = GetOrigin(new StackTrace());
         await OnMessageSent(new MessageSentEventArgs(await t, o));
@@ -734,12 +739,10 @@ public class DeviceSession : IDeviceSession
     {
         for (var i = 0; i < stackTrace.FrameCount; i++)
         {
-            var methodBase = stackTrace.GetFrame(i).GetMethod();
-
-            if (methodBase.DeclaringType.IsSubclassOf(typeof(FormBase)) |
-                methodBase.DeclaringType.IsSubclassOf(typeof(ControlBase)))
+            var type = stackTrace.GetFrame(i)?.GetMethod()?.DeclaringType;
+            if (type != null && (type.IsSubclassOf(typeof(FormBase)) || type.IsSubclassOf(typeof(ControlBase))))
             {
-                return methodBase.DeclaringType;
+                return type;
             }
         }
 

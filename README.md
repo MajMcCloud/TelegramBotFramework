@@ -306,23 +306,51 @@ The language is applied to `Default.Language` when `Build()` is called.
 
 ### Receiving updates by webhook
 
-Pass the public HTTPS URL and a separate webhook secret. `Start()` opens a local HTTP listener, registers the public URL with Telegram and handles incoming updates automatically.
+Set `Telegram__ApiKey` and `Telegram__WebhookSecret` in the environment. Use a separate webhook secret for the public HTTPS URL. `Start()` opens a local HTTP listener, registers the public URL with Telegram and handles incoming updates automatically.
 
 ```csharp
-var bot = BotBaseBuilder.Create(apiKey)
+const string WebhookUrl = "https://bot.example.com/bot/webhook";
+const string ListenUrl = "http://127.0.0.1:9000";
+const string ApiKeySetting = "Telegram__ApiKey";
+const string WebhookSecretSetting = "Telegram__WebhookSecret";
+
+var bot = BotBaseBuilder.Create(Environment.GetEnvironmentVariable(ApiKeySetting)!)
     .WithStartForm<StartForm>()
-    .WithWebhook("https://bot.example.com/telegram/updates", webhookSecret,
-                 listenUrl: "http://127.0.0.1:9000")
+    .WithWebhook(WebhookUrl, Environment.GetEnvironmentVariable(WebhookSecretSetting)!,
+                 listenUrl: ListenUrl)
     .Build();
 
 await bot.Start();
 ```
 
-`listenUrl` defaults to `http://127.0.0.1:8080`. Configure your HTTPS reverse proxy to forward POST requests to that address or your chosen port. Preserve the public path (`/telegram/updates` in this example) and Telegram's secret header. The bot checks the secret, reads the JSON and dispatches the update before responding.
+`listenUrl` defaults to `http://127.0.0.1:8080`. The built-in listener checks Telegram's secret header, reads the JSON and dispatches the update before responding.
 
-If your app already hosts the endpoint, pass `listenUrl: null`. Require exactly one `X-Telegram-Bot-Api-Secret-Token` header and return the status from `await bot.HandleWebhookAsync(secret, requestBody)`. For an existing queue, continue using `bot.IsValidWebhookSecret(value)` and `bot.HandleUpdateAsync(update)` as in the [web example](Examples/BotAndWebApplication/BotStuff/TelegramWebhook.cs).
+For ASP.NET Core, use [TelegramBotBase.Extensions.AspNetCore](TelegramBotBase.Extensions.AspNetCore/README.md). `builder.Services.AddTelegramBot(bot)` manages the bot lifecycle and uses the app's server for webhooks.
 
-`await bot.Stop()` closes the listener after active updates finish. Telegram keeps the webhook registered by default. To switch back to polling, configure `deleteOnStop: true` before starting the bot or call Telegram's `DeleteWebhook` before polling.
+For a custom HTTP host, pass `listenUrl: null`. Require exactly one `X-Telegram-Bot-Api-Secret-Token` header and return the status from `await bot.HandleWebhookAsync(secret, requestBody)`.
+
+To receive channel posts and edits, use `FullMessageLoop()` or a custom loop that requests `ChannelPost` and `EditedChannelPost`. The default loop excludes these types from `allowed_updates`. Both use the channel chat ID for the session.
+
+A running bot remembers the last 4,096 completed webhook update IDs in memory. Repeated deliveries of those IDs are acknowledged without dispatch. This history belongs to one bot instance and is lost when the process exits.
+
+Handler errors raise `bot.Exception`. HTTP delivery returns 503 for Telegram API errors 429 and 5xx, and 500 for other handler failures. In webhook mode, the default and full request dispatchers propagate the final 429 after exhausting retries. Telegram API errors 400 and 403 are acknowledged to avoid retrying permanent rejections. For custom queues, `HandleUpdateAsync` propagates retryable and unexpected failures to the caller. A retry may repeat side effects that occurred before the failure.
+
+`await bot.Stop()` closes the listener after parsed updates, including those waiting for their device, finish. Telegram keeps the webhook registered by default. To switch back to polling, configure `deleteOnStop: true` before starting the bot or call Telegram's `DeleteWebhook` before polling.
+
+#### Nginx with a loopback listener
+
+In the HTTPS server block, forward the public path to the address in `listenUrl`. Use `$proxy_host` so the Host header matches the listener's address and port. Forwarding the public hostname with `$host` can cause `HttpListener` to return 404 before the bot sees the update.
+
+```nginx
+location = /bot/webhook {
+    proxy_pass http://127.0.0.1:9000;
+    proxy_set_header Host $proxy_host;
+}
+```
+
+Nginx forwards Telegram's secret header by default. Keep the path and port in sync with the example above.
+
+Explicit wildcard prefixes such as `http://*:9000` and `http://+:9000` may bind every interface. Use them only on an isolated network with access restricted to your proxy.
 
 ### Validation
 

@@ -109,7 +109,12 @@ public sealed class BotBase
     ///     Starts the bot and waits for Telegram to register the webhook when webhook mode is configured.
     /// </summary>
     /// <param name="cancellationToken">Cancels the wait to start and the webhook registration request.</param>
-    public async Task Start(CancellationToken cancellationToken)
+    public Task Start(CancellationToken cancellationToken)
+    {
+        return StartAsync(cancellationToken, useEmbeddedListener: true);
+    }
+
+    internal async Task StartAsync(CancellationToken cancellationToken, bool useEmbeddedListener)
     {
         if (Client == null)
         {
@@ -142,7 +147,7 @@ public sealed class BotBase
                 }
                 else
                 {
-                    await _webhook.Start(Client, cancellationToken);
+                    await _webhook.Start(Client, cancellationToken, useEmbeddedListener);
                 }
 
                 _started = true;
@@ -288,6 +293,10 @@ public sealed class BotBase
         catch (Exception ex)
         {
             OnException(new SystemExceptionEventArgs(e.Message?.Text, e.DeviceId, ds ?? Sessions.GetSession(e.DeviceId), ex));
+            if (_webhook != null)
+            {
+                throw;
+            }
         }
         finally
         {

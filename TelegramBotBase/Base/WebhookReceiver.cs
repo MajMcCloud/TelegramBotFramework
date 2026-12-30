@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Bot;
+using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 
 namespace TelegramBotBase.Base;
@@ -18,6 +19,7 @@ internal sealed class WebhookReceiver
 {
     internal const string SecretHeader = "X-Telegram-Bot-Api-Secret-Token";
     private const int MaxSecretLength = 256;
+    private const int RecentUpdateLimit = 4096;
 
     private readonly string _url;
     private readonly string _secretToken;
@@ -27,6 +29,8 @@ internal sealed class WebhookReceiver
     private readonly Func<InputFileStream> _certificateFactory;
 
     private readonly Dictionary<long, DeviceUpdates> _devices = new();
+    private readonly HashSet<int> _completedUpdates = new();
+    private readonly Queue<int> _completionOrder = new();
     private WebhookHttpListener _listener;
     private bool _acceptingUpdates;
     private TaskCompletionSource<bool> _drained;
@@ -44,6 +48,7 @@ internal sealed class WebhookReceiver
     }
 
     internal string ListenUrl { get; }
+    internal string ListenerPrefix { get; private set; }
     internal string Path => new Uri(_url).AbsolutePath;
 
     internal void Validate(ICollection<string> errors)
@@ -53,9 +58,7 @@ internal sealed class WebhookReceiver
             errors.Add("Webhook URL must be an absolute HTTPS URL.");
         }
 
-        if (ListenUrl != null && (!Uri.TryCreate(ListenUrl, UriKind.Absolute, out var address) ||
-                                  address.Scheme != Uri.UriSchemeHttp || address.PathAndQuery != "/" ||
-                                  address.Fragment.Length != 0 || address.UserInfo.Length != 0 || address.Port == 0))
+        if (ListenUrl != null && !TrySetListenerPrefix())
         {
             errors.Add("Webhook listener must be an HTTP address with a nonzero port and no credentials, path, query or fragment.");
         }
@@ -73,6 +76,23 @@ internal sealed class WebhookReceiver
         }
     }
 
+    private bool TrySetListenerPrefix()
+    {
+        // HttpListener accepts wildcard hosts, but System.Uri requires a concrete host.
+        var wildcard = ListenUrl.StartsWith("http://*:", StringComparison.OrdinalIgnoreCase) ||
+                       ListenUrl.StartsWith("http://+:", StringComparison.OrdinalIgnoreCase);
+        var url = wildcard ? "http://localhost:" + ListenUrl["http://*:".Length..] : ListenUrl;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttp ||
+            address.PathAndQuery != "/" || address.Fragment.Length != 0 || address.UserInfo.Length != 0 ||
+            address.Port == 0 || (wildcard && address.Host != "localhost"))
+        {
+            return false;
+        }
+
+        ListenerPrefix = wildcard ? $"http://{ListenUrl["http://".Length]}:{address.Port}/" : address.AbsoluteUri;
+        return true;
+    }
+
     private static bool IsJsonContentType(string contentType)
     {
         return MediaTypeHeaderValue.TryParse(contentType, out var type) &&
@@ -85,9 +105,9 @@ internal sealed class WebhookReceiver
                CryptographicOperations.FixedTimeEquals(_secretBytes, Encoding.UTF8.GetBytes(secretToken));
     }
 
-    internal async Task Start(MessageClient client, CancellationToken cancellationToken)
+    internal async Task Start(MessageClient client, CancellationToken cancellationToken, bool useEmbeddedListener)
     {
-        if (ListenUrl != null)
+        if (useEmbeddedListener && ListenUrl != null)
         {
             _listener = new WebhookHttpListener(this, client);
         }
@@ -150,7 +170,8 @@ internal sealed class WebhookReceiver
     }
 
     internal async Task<HttpStatusCode> HandleRequestAsync(MessageClient client, string secretToken, Stream body,
-                                                           string contentType, CancellationToken cancellationToken)
+                                                           string contentType, CancellationToken cancellationToken,
+                                                           bool drainOnShutdown = false)
     {
         if (!IsValidSecret(secretToken))
         {
@@ -179,9 +200,26 @@ internal sealed class WebhookReceiver
             return HttpStatusCode.BadRequest;
         }
 
-        return await TryHandleUpdateAsync(client, update, cancellationToken)
-            ? HttpStatusCode.OK
-            : HttpStatusCode.ServiceUnavailable;
+        // Listener shutdown cancels incomplete reads. Once parsed, queued updates must finish before closing.
+        var dispatchToken = drainOnShutdown ? CancellationToken.None : cancellationToken;
+        try
+        {
+            return await TryHandleUpdateAsync(client, update, dispatchToken)
+                ? HttpStatusCode.OK
+                : HttpStatusCode.ServiceUnavailable;
+        }
+        catch (OperationCanceledException) when (dispatchToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ApiRequestException error) when (error.ErrorCode is 429 or >= 500)
+        {
+            return HttpStatusCode.ServiceUnavailable;
+        }
+        catch (Exception)
+        {
+            return HttpStatusCode.InternalServerError;
+        }
     }
 
     internal async Task HandleUpdateAsync(MessageClient client, Update update, CancellationToken cancellationToken)
@@ -199,6 +237,7 @@ internal sealed class WebhookReceiver
 
         var result = new UpdateResult(update, null);
         var deviceId = result.DeviceId;
+        var updateId = update.Id;
         DeviceUpdates device;
         lock (_devices)
         {
@@ -222,7 +261,35 @@ internal sealed class WebhookReceiver
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await client.OnMessageLoop(result);
+                // Check after acquiring the device gate so concurrent retries see the first outcome.
+                lock (_devices)
+                {
+                    if (updateId > 0 && _completedUpdates.Contains(updateId))
+                    {
+                        return true;
+                    }
+                }
+
+                try
+                {
+                    await client.OnMessageLoop(result);
+                }
+                catch (ApiRequestException error) when (error.ErrorCode is 400 or 403)
+                {
+                    // Bot.Exception already reported the permanent rejection. Redelivery cannot repair it.
+                }
+
+                lock (_devices)
+                {
+                    if (updateId > 0 && _completedUpdates.Add(updateId))
+                    {
+                        _completionOrder.Enqueue(updateId);
+                        if (_completionOrder.Count > RecentUpdateLimit)
+                        {
+                            _completedUpdates.Remove(_completionOrder.Dequeue());
+                        }
+                    }
+                }
             }
             finally
             {

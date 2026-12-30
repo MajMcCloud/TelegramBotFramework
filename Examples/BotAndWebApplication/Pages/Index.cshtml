@@ -1,10 +1,10 @@
 @page
 @model IndexModel
-@using BotAndWebApplication.BotStuff
-@inject IServiceProvider Services
+@using TelegramBotBase
+@inject BotBase Bot
 @{
     ViewData["Title"] = "Telegram bot example";
-    var usesWebhook = Services.GetService<TelegramWebhook>() != null;
+    var usesWebhook = Bot.WebhookPath != null;
 }
 
 <h1>Telegram counter bot</h1>
@@ -12,8 +12,8 @@
 
 @if (usesWebhook)
 {
-    <p>Telegram sends messages and button clicks to <code>POST /bot/webhook</code>.
-       The endpoint checks the secret header and queues each update for the bot.</p>
+    <p>Telegram sends messages and button clicks to <code>POST @Bot.WebhookPath</code>.
+       The bot checks the secret header and processes each update before responding.</p>
 }
 
 <p>Open your bot in Telegram and send <code>/start</code>. Tap <strong>Increase!</strong>

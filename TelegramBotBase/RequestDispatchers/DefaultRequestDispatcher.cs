@@ -70,14 +70,14 @@ public class DefaultRequestDispatcher : IRequestDispatcher
     /// <param name="request">The Telegram API call to execute</param>
     /// <param name="ct">Cancellation token</param>
     /// <param name="priority">Order in which this request is served relative to other waiting requests</param>
-    /// <returns>The result of <paramref name="request"/>, or <c>default</c> if all retries are exhausted</returns>
-    /// <exception cref="ApiRequestException">Thrown on error code not equal to <see cref="Http.TooManyRequests"/></exception>
+    /// <returns>The result of <paramref name="request"/>, or <c>default</c> if all retries are exhausted outside webhook mode</returns>
+    /// <exception cref="ApiRequestException">Thrown for non-retryable errors or when a webhook bot exhausts its 429 retries</exception>
     public virtual async Task<T> Dispatch<T>(IDeviceSession ds, Func<ITelegramBotClient, Task<T>> request,
         CancellationToken ct = default, RequestPriority priority = RequestPriority.Normal)
     {
         // One ticket per logical request, so a retry after 429 keeps its place in the queue
         var ticket = _slotQueue.CreateTicket(priority);
-        var numberOfRetry = 0;
+        var retries = 0;
         while (true)
         {
             TimeSpan retryAfter;
@@ -95,6 +95,17 @@ public class DefaultRequestDispatcher : IRequestDispatcher
                 {
                     throw;
                 }
+
+                // Webhook delivery needs the final error to distinguish a failed send from a completed update.
+                if (retries >= Settings.MaxRetryAttempts)
+                {
+                    if (!Client.UsesWebhook)
+                    {
+                        return default;
+                    }
+
+                    throw;
+                }
             }
             finally
             {
@@ -102,16 +113,9 @@ public class DefaultRequestDispatcher : IRequestDispatcher
                 SignalSlotAvailable();
             }
 
-            numberOfRetry++;
-            if (numberOfRetry > Settings.MaxRetryAttempts)
-            {
-                break;
-            }
-
+            retries++;
             await ProcessRetryAfter(retryAfter, ct);
         }
-
-        return default;
     }
 
     /// <summary>

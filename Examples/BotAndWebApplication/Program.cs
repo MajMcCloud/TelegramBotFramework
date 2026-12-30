@@ -1,5 +1,5 @@
 using BotAndWebApplication.BotStuff;
-using BotAndWebApplication.BotStuff.Tasks;
+using TelegramBotBase.Extensions.AspNetCore;
 using TelegramBotBase.Builder;
 
 internal class Program
@@ -23,17 +23,16 @@ internal class Program
         if (useWebhook)
         {
             botBuilder.WithWebhook(webhookUrl ?? throw new InvalidOperationException("Telegram:WebhookUrl is not set."),
-                                   webhookSecret ?? throw new InvalidOperationException("Telegram:WebhookSecret is not set."),
-                                   listenUrl: null);
-            builder.Services.AddSingleton<TelegramWebhook>();
+                                   webhookSecret ?? throw new InvalidOperationException("Telegram:WebhookSecret is not set."));
         }
         else
         {
             botBuilder.UseThreadPool();
         }
 
-        builder.Services.AddSingleton(botBuilder.Build());
-        builder.Services.AddHostedService<BotBackgroundTask>();
+        builder.Services.AddTelegramBot(botBuilder.Build(),
+            beforeStart: bot => bot.UploadBotCommands(),
+            beforeStop: useWebhook ? null : bot => bot.SentToAll("Bot will shut down now."));
 
         var app = builder.Build();
 
@@ -53,11 +52,6 @@ internal class Program
         app.UseAuthorization();
 
         app.MapRazorPages();
-        if (useWebhook)
-        {
-            app.MapPost(TelegramWebhook.Path, (HttpRequest request, TelegramWebhook webhook) => webhook.HandleAsync(request));
-        }
-
         app.Run();
     }
 }
