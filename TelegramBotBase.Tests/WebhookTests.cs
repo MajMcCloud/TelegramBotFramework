@@ -5,11 +5,13 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using TelegramBotBase.Builder;
 using TelegramBotBase.Extensions.AspNetCore;
+using TelegramBotBase.RequestDispatchers;
 using TelegramBotBase.Tests.Infrastructure;
 
 namespace TelegramBotBase.Tests;
@@ -654,6 +656,57 @@ public class WebhookTests
     }
 
     [Fact]
+    public async Task Webhook_RetriesDeliveryAfterSendExhaustsRateLimitRetries()
+    {
+        using var api = new TestTelegramApi { RateLimitSends = true };
+        using var telegram = new HttpClient(api);
+        var loop = new TestMessageLoop { Handler = (_, session, _) => session.Send("hello") };
+        var bot = CreateBuilder(telegram, loop)
+            .UseDefaultRequestDispatcher(new RequestDispatcherSettings { FallbackRetryAfter = TimeSpan.Zero })
+            .WithWebhook(Url, Secret, listenUrl: null)
+            .Build();
+        var errors = new List<Exception>();
+        bot.Exception += (_, args) => errors.Add(args.Error);
+
+        async Task<HttpStatusCode> Deliver()
+        {
+            using var body = new MemoryStream(Encoding.UTF8.GetBytes(UpdateJson));
+            return await bot.HandleWebhookAsync(Secret, body);
+        }
+
+        await bot.Start();
+        try
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, await Deliver());
+            Assert.Equal(429, Assert.IsType<ApiRequestException>(Assert.Single(errors)).ErrorCode);
+            Assert.Equal(4, api.Requests.Count(request => request.Method == "sendMessage"));
+
+            api.RateLimitSends = false;
+            Assert.Equal(HttpStatusCode.OK, await Deliver());
+            Assert.Equal(HttpStatusCode.OK, await Deliver());
+            Assert.Equal(2, loop.Invocations);
+            Assert.Equal(5, api.Requests.Count(request => request.Method == "sendMessage"));
+        }
+        finally
+        {
+            await bot.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task PollingDispatcher_ReturnsDefaultAfterRateLimitRetries()
+    {
+        using var api = new TestTelegramApi { RateLimitSends = true };
+        using var telegram = new HttpClient(api);
+        var bot = CreateBuilder(telegram, new TestMessageLoop())
+            .UseDefaultRequestDispatcher(new RequestDispatcherSettings { MaxRetryAttempts = 0 })
+            .Build();
+
+        Assert.Null(await bot.RequestDispatcher.Dispatch(client => client.SendMessage(42, "hello")));
+        Assert.Single(api.Requests);
+    }
+
+    [Fact]
     public async Task Webhook_OnlySuppressesDuplicatesAfterSuccessfulDispatch()
     {
         using var api = new TestTelegramApi();
@@ -751,6 +804,8 @@ public class WebhookTests
 
         public TaskCompletionSource PollCanceled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public bool RateLimitSends { get; set; }
+
         public bool RejectRegistration { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
@@ -759,6 +814,14 @@ public class WebhookTests
             var method = request.RequestUri.Segments[^1];
             var body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Enqueue((method, body));
+
+            if (method == "sendMessage" && RateLimitSends)
+            {
+                return new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Content = new StringContent("""{"ok":false,"error_code":429,"description":"Too Many Requests"}""")
+                };
+            }
 
             if (method == "sendMessage")
             {

@@ -501,6 +501,7 @@ public sealed class BotBaseBuilder : IBotBaseBuilder
                 threadPoolClient.ThreadPool_IOThreads = _ioThreads;
             }
 
+            client.UsesWebhook = _webhook != null;
             client.AllowedUpdates = messageLoop.ConfigureUpdateTypes();
 
             // Created from the final client, so the dispatcher and the bot always share the same one.
