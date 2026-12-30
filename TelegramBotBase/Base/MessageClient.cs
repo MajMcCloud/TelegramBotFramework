@@ -38,10 +38,8 @@ public class MessageClient
 
 
     /// <summary>
-    ///    Indicates if all pending Telegram.Bot.Types.Updates should be thrown out before
-    //     start polling. If set to true Telegram.Bot.Polling.ReceiverOptions.AllowedUpdates
-    //     should be set to not null, otherwise Telegram.Bot.Polling.ReceiverOptions.AllowedUpdates
-    //     will effectively be set to receive all Telegram.Bot.Types.Updates.
+    ///     Gets or sets whether to discard pending updates when polling starts or a webhook is registered.
+    ///     When enabled, set <see cref="AllowedUpdates"/> to a non-null value to preserve the update filter.
     /// </summary>
     public bool DropPendingUpdates { get; set; }
 
