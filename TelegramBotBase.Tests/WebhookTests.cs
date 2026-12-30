@@ -542,6 +542,37 @@ public class WebhookTests
         return Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode;
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(42)]
+    public async Task Send_OnlyIncludesReplyParametersForExplicitReplies(int replyTo)
+    {
+        using var api = new TestTelegramApi();
+        using var telegram = new HttpClient(api);
+        var loop = new TestMessageLoop
+        {
+            Handler = (_, session, _) => session.Send("hello", replyTo: replyTo)
+        };
+        var bot = CreateBuilder(telegram, loop).WithWebhook(Url, Secret, listenUrl: null).Build();
+        await bot.Start();
+        try
+        {
+            await bot.HandleUpdateAsync(CreateUpdate(1, 1));
+            var request = Assert.Single(api.Requests, item => item.Method == "sendMessage");
+            using var body = JsonDocument.Parse(request.Body);
+            var hasReply = body.RootElement.TryGetProperty("reply_parameters", out var reply);
+            Assert.Equal(replyTo != 0, hasReply);
+            if (hasReply)
+            {
+                Assert.Equal(replyTo, reply.GetProperty("message_id").GetInt32());
+            }
+        }
+        finally
+        {
+            await bot.Stop();
+        }
+    }
+
     private static string GetLocalAddress()
     {
         using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
@@ -582,6 +613,16 @@ public class WebhookTests
             var method = request.RequestUri.Segments[^1];
             var body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Enqueue((method, body));
+
+            if (method == "sendMessage")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                        {"ok":true,"result":{"message_id":2,"date":1,"chat":{"id":1,"type":"private"}}}
+                        """)
+                };
+            }
 
             if (method == "getUpdates")
             {
