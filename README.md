@@ -309,7 +309,7 @@ The language is applied to `Default.Language` when `Build()` is called.
 Pass the public HTTPS URL and a separate webhook secret. `Start()` opens a local HTTP listener, registers the public URL with Telegram and handles incoming updates automatically.
 
 ```csharp
-const string WebhookUrl = "https://bot.example.com/telegram/updates";
+const string WebhookUrl = "https://bot.example.com/bot/webhook";
 const string ListenUrl = "http://127.0.0.1:9000";
 
 var bot = BotBaseBuilder.Create(apiKey)
@@ -337,7 +337,7 @@ Handler errors raise `bot.Exception`. HTTP delivery returns 503 for Telegram API
 In the HTTPS server block, forward the public path to the address in `listenUrl`. Use `$proxy_host` so the Host header matches the listener's address and port. Forwarding the public hostname with `$host` can cause `HttpListener` to return 404 before the bot sees the update.
 
 ```nginx
-location = /telegram/updates {
+location = /bot/webhook {
     proxy_pass http://127.0.0.1:9000;
     proxy_set_header Host $proxy_host;
 }
