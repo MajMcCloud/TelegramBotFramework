@@ -20,6 +20,8 @@ public class UpdateResult : ResultBase
         ?? RawData?.BusinessMessage?.Chat?.Id 
         ?? RawData?.EditedBusinessMessage?.Chat?.Id
         ?? RawData?.EditedMessage?.Chat?.Id
+        ?? RawData?.ChannelPost?.Chat?.Id
+        ?? RawData?.EditedChannelPost?.Chat?.Id
         ?? RawData?.CallbackQuery?.Message?.Chat?.Id
         ?? Device?.DeviceId
         ?? RawData?.MyChatMember?.From?.Id

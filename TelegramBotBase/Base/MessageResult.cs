@@ -53,6 +53,8 @@ public class MessageResult : ResultBase
         ?? UpdateData?.BusinessConnection?.UserChatId 
         ?? UpdateData?.BusinessMessage?.Chat?.Id 
         ?? UpdateData?.EditedBusinessMessage?.Chat?.Id
+        ?? UpdateData?.ChannelPost?.Chat?.Id
+        ?? UpdateData?.EditedChannelPost?.Chat?.Id
         ?? UpdateData?.CallbackQuery?.Message?.Chat.Id
         ?? Device?.DeviceId
         ?? 0;
