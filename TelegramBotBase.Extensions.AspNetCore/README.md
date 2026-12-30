@@ -8,14 +8,14 @@ dotnet add package TelegramBotBase.Extensions.AspNetCore
 
 ## Webhooks behind Nginx
 
-This example uses an existing ASP.NET Core server on port 899. Set `Telegram__ApiKey` and `Telegram__WebhookSecret` in the environment. Generate a separate secret with `openssl rand -hex 32`. Replace the public hostname and use your own `StartForm`.
+This example uses an existing ASP.NET Core server on port 9000. Set `Telegram__ApiKey` and `Telegram__WebhookSecret` in the environment. Generate a separate secret with `openssl rand -hex 32`. Replace the public hostname and use your own `StartForm`.
 
 ```csharp
 using TelegramBotBase.Builder;
 using TelegramBotBase.Extensions.AspNetCore;
 
 const string WebhookUrl = "https://bot.example.com/bot/webhook";
-const string ListenUrl = "http://127.0.0.1:899";
+const string ListenUrl = "http://127.0.0.1:9000";
 const string ApiKeySetting = "Telegram:ApiKey";
 const string WebhookSecretSetting = "Telegram:WebhookSecret";
 const string HealthPath = "/health";
@@ -39,7 +39,7 @@ In the HTTPS server block for `bot.example.com`, forward the request to the app.
 
 ```nginx
 location = /bot/webhook {
-    proxy_pass http://127.0.0.1:899;
+    proxy_pass http://127.0.0.1:9000;
 }
 ```
 
