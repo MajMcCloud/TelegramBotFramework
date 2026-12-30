@@ -309,10 +309,12 @@ The language is applied to `Default.Language` when `Build()` is called.
 Pass the public HTTPS URL and a separate webhook secret. `Start()` opens a local HTTP listener, registers the public URL with Telegram and handles incoming updates automatically.
 
 ```csharp
+const string WebhookUrl = "https://bot.example.com/telegram/updates";
+const string ListenUrl = "http://127.0.0.1:9000";
+
 var bot = BotBaseBuilder.Create(apiKey)
     .WithStartForm<StartForm>()
-    .WithWebhook("https://bot.example.com/telegram/updates", webhookSecret,
-                 listenUrl: "http://127.0.0.1:9000")
+    .WithWebhook(WebhookUrl, webhookSecret, listenUrl: ListenUrl)
     .Build();
 
 await bot.Start();
