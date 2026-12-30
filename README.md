@@ -322,9 +322,11 @@ await bot.Start();
 
 If your app already hosts the endpoint, pass `listenUrl: null`. Require exactly one `X-Telegram-Bot-Api-Secret-Token` header and return the status from `await bot.HandleWebhookAsync(secret, requestBody)`. For an existing queue, continue using `bot.IsValidWebhookSecret(value)` and `bot.HandleUpdateAsync(update)` as in the [web example](Examples/BotAndWebApplication/BotStuff/TelegramWebhook.cs).
 
+To receive channel posts and edits, use `FullMessageLoop()` or a custom loop that requests `ChannelPost` and `EditedChannelPost`. The default loop excludes these types from `allowed_updates`. Both use the channel chat ID for the session.
+
 A running bot remembers the last 4,096 completed webhook update IDs in memory. Repeated deliveries of those IDs are acknowledged without dispatch. This history belongs to one bot instance and is lost when the process exits.
 
-Handler errors raise `bot.Exception`. HTTP delivery returns 503 for Telegram API errors 429 and 5xx, and 500 for other handler failures. Telegram API errors 400 and 403 are acknowledged to avoid retrying permanent rejections. For custom queues, `HandleUpdateAsync` propagates retryable and unexpected failures to the caller. A retry may repeat side effects that occurred before the failure.
+Handler errors raise `bot.Exception`. HTTP delivery returns 503 for Telegram API errors 429 and 5xx, and 500 for other handler failures. In webhook mode, the default and full request dispatchers propagate the final 429 after exhausting retries. Telegram API errors 400 and 403 are acknowledged to avoid retrying permanent rejections. For custom queues, `HandleUpdateAsync` propagates retryable and unexpected failures to the caller. A retry may repeat side effects that occurred before the failure.
 
 `await bot.Stop()` closes the listener after parsed updates, including those waiting for their device, finish. Telegram keeps the webhook registered by default. To switch back to polling, configure `deleteOnStop: true` before starting the bot or call Telegram's `DeleteWebhook` before polling.
 
