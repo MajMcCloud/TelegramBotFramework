@@ -48,6 +48,7 @@ internal sealed class WebhookReceiver
     }
 
     internal string ListenUrl { get; }
+    internal string ListenerPrefix { get; private set; }
     internal string Path => new Uri(_url).AbsolutePath;
 
     internal void Validate(ICollection<string> errors)
@@ -57,9 +58,7 @@ internal sealed class WebhookReceiver
             errors.Add("Webhook URL must be an absolute HTTPS URL.");
         }
 
-        if (ListenUrl != null && (!Uri.TryCreate(ListenUrl, UriKind.Absolute, out var address) ||
-                                  address.Scheme != Uri.UriSchemeHttp || address.PathAndQuery != "/" ||
-                                  address.Fragment.Length != 0 || address.UserInfo.Length != 0 || address.Port == 0))
+        if (ListenUrl != null && !TrySetListenerPrefix())
         {
             errors.Add("Webhook listener must be an HTTP address with a nonzero port and no credentials, path, query or fragment.");
         }
@@ -75,6 +74,23 @@ internal sealed class WebhookReceiver
         {
             errors.Add("Webhook maximum connections must be between 1 and 100.");
         }
+    }
+
+    private bool TrySetListenerPrefix()
+    {
+        // HttpListener accepts wildcard hosts, but System.Uri requires a concrete host.
+        var wildcard = ListenUrl.StartsWith("http://*:", StringComparison.OrdinalIgnoreCase) ||
+                       ListenUrl.StartsWith("http://+:", StringComparison.OrdinalIgnoreCase);
+        var url = wildcard ? "http://localhost:" + ListenUrl["http://*:".Length..] : ListenUrl;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttp ||
+            address.PathAndQuery != "/" || address.Fragment.Length != 0 || address.UserInfo.Length != 0 ||
+            address.Port == 0 || (wildcard && address.Host != "localhost"))
+        {
+            return false;
+        }
+
+        ListenerPrefix = wildcard ? $"http://{ListenUrl["http://".Length]}:{address.Port}/" : address.AbsoluteUri;
+        return true;
     }
 
     private static bool IsJsonContentType(string contentType)

@@ -41,6 +41,10 @@ public class WebhookTests
     }
 
     [Theory]
+    [InlineData("http://*:0")]
+    [InlineData("http://*:899/hook")]
+    [InlineData("http://+:899?key=value")]
+    [InlineData("http://*:899@localhost")]
     [InlineData("http://127.0.0.1:0")]
     [InlineData("https://127.0.0.1:9000")]
     [InlineData("http://127.0.0.1:9000/hook")]
@@ -643,6 +647,34 @@ public class WebhookTests
         {
             release.TrySetResult();
             await bot.Stop();
+        }
+    }
+
+    [Theory]
+    [InlineData("*")]
+    [InlineData("+")]
+    public async Task Listener_WildcardAcceptsForwardedPublicHost(string host)
+    {
+        using var api = new TestTelegramApi();
+        using var telegram = new HttpClient(api);
+        var loop = new TestMessageLoop();
+        var address = GetLocalAddress();
+        var prefix = $"http://{host}:{new Uri(address).Port}";
+        var bot = CreateBuilder(telegram, loop)
+            .WithWebhook("https://example.com/custom/hook", Secret, listenUrl: prefix)
+            .Build();
+        using var client = new HttpClient { BaseAddress = new Uri(address), Timeout = TestTimeout };
+        client.DefaultRequestHeaders.Host = "example.com";
+        await bot.Start();
+        try
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(client, null));
+            Assert.Equal(HttpStatusCode.OK, await PostAsync(client, [Secret]));
+            Assert.Equal(1, loop.Invocations);
+        }
+        finally
+        {
+            await bot.Stop().WaitAsync(TestTimeout);
         }
     }
 

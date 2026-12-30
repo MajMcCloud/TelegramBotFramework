@@ -22,7 +22,7 @@ internal sealed class WebhookHttpListener
         _client = client;
         try
         {
-            _listener.Prefixes.Add(new Uri(receiver.ListenUrl).AbsoluteUri);
+            _listener.Prefixes.Add(receiver.ListenerPrefix);
             _listener.Start();
         }
         catch
