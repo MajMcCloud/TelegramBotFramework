@@ -385,10 +385,9 @@ public sealed class BotBaseBuilder : IBotBaseBuilder
     /// <inheritdoc cref="IBotBaseBuilder.WithWebhook" />
     public IBotBaseBuilder WithWebhook(string url, string secretToken, int? maxConnections = null,
                                        bool deleteOnStop = false, Func<InputFileStream> certificateFactory = null,
-                                       string listenUrl = "http://127.0.0.1:8080", bool acceptPublicHost = false)
+                                       string listenUrl = "http://127.0.0.1:8080")
     {
-        _webhook = new WebhookReceiver(url, secretToken, maxConnections, deleteOnStop, certificateFactory, listenUrl,
-                                       acceptPublicHost);
+        _webhook = new WebhookReceiver(url, secretToken, maxConnections, deleteOnStop, certificateFactory, listenUrl);
         return this;
     }
 

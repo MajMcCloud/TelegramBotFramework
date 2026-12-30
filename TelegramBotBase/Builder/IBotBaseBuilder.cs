@@ -227,10 +227,9 @@ public interface IBotBaseBuilder
     /// <param name="deleteOnStop">Whether to remove the webhook from Telegram when the bot stops.</param>
     /// <param name="certificateFactory">Optional factory for a fresh public certificate stream on each start.</param>
     /// <param name="listenUrl">Local HTTP listener address. Wildcards * and + can expose all interfaces. Pass null to use your own HTTP host.</param>
-    /// <param name="acceptPublicHost">Also accept the public hostname on a loopback listener. On Unix the name must resolve to the listener address.</param>
     IBotBaseBuilder WithWebhook(string url, string secretToken, int? maxConnections = null,
                                 bool deleteOnStop = false, Func<InputFileStream> certificateFactory = null,
-                                string listenUrl = "http://127.0.0.1:8080", bool acceptPublicHost = false);
+                                string listenUrl = "http://127.0.0.1:8080");
 
     /// <summary>
     ///     Handles each polled update on the thread pool instead of a single thread.

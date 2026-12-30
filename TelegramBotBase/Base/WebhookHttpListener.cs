@@ -23,18 +23,6 @@ internal sealed class WebhookHttpListener
         try
         {
             _listener.Prefixes.Add(receiver.ListenerPrefix);
-            if (receiver.PublicHostPrefix != null)
-            {
-                // Unix HttpListener resolves the prefix hostname when binding the socket.
-                var host = new Uri(receiver.PublicHostPrefix).DnsSafeHost;
-                if (!OperatingSystem.IsWindows() &&
-                    !receiver.LocalAddress.Equals(Dns.GetHostAddresses(host).FirstOrDefault()))
-                {
-                    throw new InvalidOperationException("The public webhook hostname must resolve to the loopback listener address.");
-                }
-
-                _listener.Prefixes.Add(receiver.PublicHostPrefix);
-            }
             _listener.Start();
         }
         catch
@@ -108,11 +96,6 @@ internal sealed class WebhookHttpListener
 
     private async Task<HttpStatusCode> HandleAsync(HttpListenerRequest request)
     {
-        if (_receiver.LocalAddress != null && !_receiver.LocalAddress.Equals(request.LocalEndPoint?.Address))
-        {
-            return HttpStatusCode.NotFound;
-        }
-
         if (request.Url?.AbsolutePath != _receiver.Path)
         {
             return HttpStatusCode.NotFound;

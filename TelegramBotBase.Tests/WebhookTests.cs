@@ -678,51 +678,6 @@ public class WebhookTests
         }
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("http://*:9000")]
-    [InlineData("http://192.0.2.1:9000")]
-    public void Build_PublicHostRequiresLoopbackListener(string address)
-    {
-        var builder = BotBaseBuilder.Create(BotToken)
-            .WithStartForm<TrackingForm>()
-            .WithWebhook(Url, Secret, listenUrl: address, acceptPublicHost: true);
-
-        var error = Assert.Throws<BotBaseBuilderException>(() => builder.Build());
-        Assert.Contains(error.Errors, message => message.Contains("loopback"));
-    }
-
-    [Fact]
-    public async Task Listener_AcceptsPublicAndUpstreamHostsOnLoopback()
-    {
-        using var api = new TestTelegramApi();
-        using var telegram = new HttpClient(api);
-        var loop = new TestMessageLoop();
-        var local = Dns.GetHostAddresses("localhost")[0];
-        using var socket = new System.Net.Sockets.TcpListener(local, 0);
-        socket.Start();
-        var address = new UriBuilder("http", local.ToString(), ((IPEndPoint)socket.LocalEndpoint).Port).Uri;
-        socket.Stop();
-        var bot = CreateBuilder(telegram, loop)
-            .WithWebhook("https://localhost/custom/hook", Secret, listenUrl: address.AbsoluteUri, acceptPublicHost: true)
-            .Build();
-        using var client = new HttpClient { BaseAddress = address, Timeout = TestTimeout };
-        await bot.Start();
-        try
-        {
-            Assert.Equal(HttpStatusCode.OK, await PostAsync(client, [Secret]));
-            client.DefaultRequestHeaders.Host = "localhost";
-            Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(client, null));
-            var next = UpdateJson.Replace("\"update_id\":1", "\"update_id\":2");
-            Assert.Equal(HttpStatusCode.OK, await PostAsync(client, [Secret], next));
-            Assert.Equal(2, loop.Invocations);
-        }
-        finally
-        {
-            await bot.Stop().WaitAsync(TestTimeout);
-        }
-    }
-
     private static string GetLocalAddress()
     {
         using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);

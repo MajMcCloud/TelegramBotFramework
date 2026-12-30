@@ -22,7 +22,6 @@ internal sealed class WebhookReceiver
     private const int RecentUpdateLimit = 4096;
 
     private readonly string _url;
-    private readonly bool _acceptPublicHost;
     private readonly string _secretToken;
     private readonly byte[] _secretBytes;
     private readonly int? _maxConnections;
@@ -37,11 +36,10 @@ internal sealed class WebhookReceiver
     private TaskCompletionSource<bool> _drained;
 
     internal WebhookReceiver(string url, string secretToken, int? maxConnections, bool deleteOnStop,
-                             Func<InputFileStream> certificateFactory, string listenUrl, bool acceptPublicHost)
+                             Func<InputFileStream> certificateFactory, string listenUrl)
     {
         _url = url;
         ListenUrl = listenUrl;
-        _acceptPublicHost = acceptPublicHost;
         _secretToken = secretToken;
         _secretBytes = Encoding.UTF8.GetBytes(secretToken ?? string.Empty);
         _maxConnections = maxConnections;
@@ -51,8 +49,6 @@ internal sealed class WebhookReceiver
 
     internal string ListenUrl { get; }
     internal string ListenerPrefix { get; private set; }
-    internal string PublicHostPrefix { get; private set; }
-    internal IPAddress LocalAddress { get; private set; }
     internal string Path => new Uri(_url).AbsolutePath;
 
     internal void Validate(ICollection<string> errors)
@@ -65,22 +61,6 @@ internal sealed class WebhookReceiver
         if (ListenUrl != null && !TrySetListenerPrefix())
         {
             errors.Add("Webhook listener must be an HTTP address with a nonzero port and no credentials, path, query or fragment.");
-        }
-
-        if (_acceptPublicHost)
-        {
-            if (ListenerPrefix == null || !Uri.TryCreate(ListenUrl, UriKind.Absolute, out var address) ||
-                !IPAddress.TryParse(address.DnsSafeHost, out var local) ||
-                !IPAddress.IsLoopback(local) || uri?.HostNameType != UriHostNameType.Dns)
-            {
-                errors.Add("Accepting the public Host requires a loopback IP listener and a public DNS hostname.");
-            }
-            else
-            {
-                LocalAddress = local;
-                var port = address.Port;
-                PublicHostPrefix = new UriBuilder(Uri.UriSchemeHttp, uri.IdnHost, port).Uri.AbsoluteUri;
-            }
         }
 
         if (string.IsNullOrEmpty(_secretToken) || _secretToken.Length > MaxSecretLength ||
