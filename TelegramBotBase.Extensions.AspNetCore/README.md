@@ -14,19 +14,24 @@ This example uses an existing ASP.NET Core server on port 899. Set `Telegram__Ap
 using TelegramBotBase.Builder;
 using TelegramBotBase.Extensions.AspNetCore;
 
-var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseUrls("http://127.0.0.1:899");
+const string WebhookUrl = "https://bot.example.com/bot/webhook";
+const string ListenUrl = "http://127.0.0.1:899";
+const string ApiKeySetting = "Telegram:ApiKey";
+const string WebhookSecretSetting = "Telegram:WebhookSecret";
+const string HealthPath = "/health";
 
-var bot = BotBaseBuilder.Create(builder.Configuration["Telegram:ApiKey"]!)
+var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseUrls(ListenUrl);
+
+var bot = BotBaseBuilder.Create(builder.Configuration[ApiKeySetting]!)
     .WithStartForm<StartForm>()
-    .WithWebhook("https://bot.example.com/bot/webhook",
-                 builder.Configuration["Telegram:WebhookSecret"]!)
+    .WithWebhook(WebhookUrl, builder.Configuration[WebhookSecretSetting]!)
     .Build();
 
 builder.Services.AddTelegramBot(bot);
 
 var app = builder.Build();
-app.MapGet("/health", () => "ready");
+app.MapGet(HealthPath, () => "ready");
 await app.RunAsync();
 ```
 
