@@ -226,7 +226,7 @@ public interface IBotBaseBuilder
     /// <param name="maxConnections">The optional maximum number of simultaneous delivery connections (1–100).</param>
     /// <param name="deleteOnStop">Whether to remove the webhook from Telegram when the bot stops.</param>
     /// <param name="certificateFactory">Optional factory for a fresh public certificate stream on each start.</param>
-    /// <param name="listenUrl">Local HTTP listener address. Pass null to handle requests in your own HTTP host.</param>
+    /// <param name="listenUrl">Local HTTP listener address. Wildcards * and + can expose all interfaces. Pass null to use your own HTTP host.</param>
     IBotBaseBuilder WithWebhook(string url, string secretToken, int? maxConnections = null,
                                 bool deleteOnStop = false, Func<InputFileStream> certificateFactory = null,
                                 string listenUrl = "http://127.0.0.1:8080");

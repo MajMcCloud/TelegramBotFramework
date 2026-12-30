@@ -293,6 +293,10 @@ public sealed class BotBase
         catch (Exception ex)
         {
             OnException(new SystemExceptionEventArgs(e.Message?.Text, e.DeviceId, ds ?? Sessions.GetSession(e.DeviceId), ex));
+            if (_webhook != null)
+            {
+                throw;
+            }
         }
         finally
         {
