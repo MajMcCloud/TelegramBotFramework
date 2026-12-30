@@ -109,6 +109,6 @@ internal sealed class WebhookHttpListener
         var secrets = request.Headers.GetValues(WebhookReceiver.SecretHeader);
         var secret = secrets is { Length: 1 } ? secrets[0] : null;
         return await _receiver.HandleRequestAsync(_client, secret, request.InputStream, request.ContentType,
-                                                  _shutdown.Token);
+                                                  _shutdown.Token, drainOnShutdown: true);
     }
 }

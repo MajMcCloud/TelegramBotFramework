@@ -150,7 +150,8 @@ internal sealed class WebhookReceiver
     }
 
     internal async Task<HttpStatusCode> HandleRequestAsync(MessageClient client, string secretToken, Stream body,
-                                                           string contentType, CancellationToken cancellationToken)
+                                                           string contentType, CancellationToken cancellationToken,
+                                                           bool drainOnShutdown = false)
     {
         if (!IsValidSecret(secretToken))
         {
@@ -179,7 +180,9 @@ internal sealed class WebhookReceiver
             return HttpStatusCode.BadRequest;
         }
 
-        return await TryHandleUpdateAsync(client, update, cancellationToken)
+        // Listener shutdown cancels incomplete reads. Once parsed, queued updates must finish before closing.
+        var dispatchToken = drainOnShutdown ? CancellationToken.None : cancellationToken;
+        return await TryHandleUpdateAsync(client, update, dispatchToken)
             ? HttpStatusCode.OK
             : HttpStatusCode.ServiceUnavailable;
     }

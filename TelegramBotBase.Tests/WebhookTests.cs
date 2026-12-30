@@ -163,10 +163,14 @@ public class WebhookTests
         {
             var response = PostAsync(client, [Secret]);
             await entered.Task.WaitAsync(TestTimeout);
+            var queued = PostAsync(client, [Secret], UpdateJson.Replace("\"update_id\":1", "\"update_id\":2"));
+            await Task.Delay(150);
             var stop = bot.Stop();
             Assert.False(stop.IsCompleted);
             release.SetResult();
             Assert.Equal(HttpStatusCode.OK, await response);
+            Assert.Equal(HttpStatusCode.OK, await queued);
+            Assert.Equal(2, loop.Invocations);
             await stop.WaitAsync(TestTimeout);
         }
         finally
