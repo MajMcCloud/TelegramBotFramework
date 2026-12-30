@@ -149,7 +149,7 @@ public class WebhookTests
         {
             Handler = (_, _, _) =>
             {
-                entered.SetResult();
+                entered.TrySetResult();
                 return release.Task;
             }
         };
@@ -566,6 +566,38 @@ public class WebhookTests
             {
                 Assert.Equal(replyTo, reply.GetProperty("message_id").GetInt32());
             }
+        }
+        finally
+        {
+            await bot.Stop();
+        }
+    }
+
+    [Theory]
+    [InlineData(400, HttpStatusCode.OK)]
+    [InlineData(403, HttpStatusCode.OK)]
+    [InlineData(429, HttpStatusCode.ServiceUnavailable)]
+    [InlineData(500, HttpStatusCode.ServiceUnavailable)]
+    [InlineData(0, HttpStatusCode.InternalServerError)]
+    public async Task Webhook_ReportsDispatchFailures(int errorCode, HttpStatusCode expected)
+    {
+        using var api = new TestTelegramApi();
+        using var telegram = new HttpClient(api);
+        var loop = new TestMessageLoop
+        {
+            Handler = (_, _, _) => Task.FromException(errorCode == 0
+                ? new InvalidOperationException("Handler failed")
+                : new ApiRequestException("Telegram rejected the request", errorCode))
+        };
+        var bot = CreateBuilder(telegram, loop).WithWebhook(Url, Secret, listenUrl: null).Build();
+        var errors = new List<Exception>();
+        bot.Exception += (_, args) => errors.Add(args.Error);
+        await bot.Start();
+        try
+        {
+            using var body = new MemoryStream(Encoding.UTF8.GetBytes(UpdateJson));
+            Assert.Equal(expected, await bot.HandleWebhookAsync(Secret, body));
+            Assert.Single(errors);
         }
         finally
         {

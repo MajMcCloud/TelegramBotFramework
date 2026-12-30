@@ -739,12 +739,10 @@ public class DeviceSession : IDeviceSession
     {
         for (var i = 0; i < stackTrace.FrameCount; i++)
         {
-            var methodBase = stackTrace.GetFrame(i).GetMethod();
-
-            if (methodBase.DeclaringType.IsSubclassOf(typeof(FormBase)) |
-                methodBase.DeclaringType.IsSubclassOf(typeof(ControlBase)))
+            var type = stackTrace.GetFrame(i)?.GetMethod()?.DeclaringType;
+            if (type != null && (type.IsSubclassOf(typeof(FormBase)) || type.IsSubclassOf(typeof(ControlBase))))
             {
-                return methodBase.DeclaringType;
+                return type;
             }
         }
 

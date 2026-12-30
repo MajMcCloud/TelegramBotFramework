@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Bot;
+using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 
 namespace TelegramBotBase.Base;
@@ -182,9 +183,24 @@ internal sealed class WebhookReceiver
 
         // Listener shutdown cancels incomplete reads. Once parsed, queued updates must finish before closing.
         var dispatchToken = drainOnShutdown ? CancellationToken.None : cancellationToken;
-        return await TryHandleUpdateAsync(client, update, dispatchToken)
-            ? HttpStatusCode.OK
-            : HttpStatusCode.ServiceUnavailable;
+        try
+        {
+            return await TryHandleUpdateAsync(client, update, dispatchToken)
+                ? HttpStatusCode.OK
+                : HttpStatusCode.ServiceUnavailable;
+        }
+        catch (OperationCanceledException) when (dispatchToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ApiRequestException error) when (error.ErrorCode is 429 or >= 500)
+        {
+            return HttpStatusCode.ServiceUnavailable;
+        }
+        catch (Exception)
+        {
+            return HttpStatusCode.InternalServerError;
+        }
     }
 
     internal async Task HandleUpdateAsync(MessageClient client, Update update, CancellationToken cancellationToken)
@@ -225,7 +241,14 @@ internal sealed class WebhookReceiver
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await client.OnMessageLoop(result);
+                try
+                {
+                    await client.OnMessageLoop(result);
+                }
+                catch (ApiRequestException error) when (error.ErrorCode is 400 or 403)
+                {
+                    // Bot.Exception already reported the permanent rejection. Redelivery cannot repair it.
+                }
             }
             finally
             {
