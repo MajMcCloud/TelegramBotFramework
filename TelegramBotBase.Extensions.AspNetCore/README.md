@@ -40,7 +40,7 @@ location = /bot/webhook {
 
 The extension uses the app's existing server and derives the POST path from the public URL. The app controls the local port. There is no need to specify `listenUrl`, map a route, register a handler or call `bot.Start()`. If the proxy rewrites the path to `/internal/hook`, use `builder.Services.AddTelegramBot(bot, path: "/internal/hook")` instead.
 
-The extension handles matching POSTs before the app's middleware. It verifies the Telegram secret header before reading the JSON. Other paths and methods continue through the app. To verify the setup, send the bot `/start` and check its response. A POST without the secret should return HTTP 401.
+The extension handles matching POSTs before the app's middleware. It verifies the Telegram secret header before reading the JSON. Application authentication, rate limiting and request logging middleware do not run for these POSTs. Configure any required rate limits or access logging at the reverse proxy. Other paths and methods continue through the app. To verify the setup, send the bot `/start` and check its response. A POST without the secret should return HTTP 401.
 
 ### Delivery and shutdown
 
