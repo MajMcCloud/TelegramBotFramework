@@ -19,6 +19,7 @@ internal sealed class WebhookReceiver
 {
     internal const string SecretHeader = "X-Telegram-Bot-Api-Secret-Token";
     private const int MaxSecretLength = 256;
+    private const int RecentUpdateLimit = 4096;
 
     private readonly string _url;
     private readonly string _secretToken;
@@ -28,6 +29,8 @@ internal sealed class WebhookReceiver
     private readonly Func<InputFileStream> _certificateFactory;
 
     private readonly Dictionary<long, DeviceUpdates> _devices = new();
+    private readonly HashSet<int> _completedUpdates = new();
+    private readonly Queue<int> _completionOrder = new();
     private WebhookHttpListener _listener;
     private bool _acceptingUpdates;
     private TaskCompletionSource<bool> _drained;
@@ -218,6 +221,7 @@ internal sealed class WebhookReceiver
 
         var result = new UpdateResult(update, null);
         var deviceId = result.DeviceId;
+        var updateId = update.Id;
         DeviceUpdates device;
         lock (_devices)
         {
@@ -241,6 +245,15 @@ internal sealed class WebhookReceiver
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                // Check after acquiring the device gate so concurrent retries see the first outcome.
+                lock (_devices)
+                {
+                    if (updateId > 0 && _completedUpdates.Contains(updateId))
+                    {
+                        return true;
+                    }
+                }
+
                 try
                 {
                     await client.OnMessageLoop(result);
@@ -248,6 +261,18 @@ internal sealed class WebhookReceiver
                 catch (ApiRequestException error) when (error.ErrorCode is 400 or 403)
                 {
                     // Bot.Exception already reported the permanent rejection. Redelivery cannot repair it.
+                }
+
+                lock (_devices)
+                {
+                    if (updateId > 0 && _completedUpdates.Add(updateId))
+                    {
+                        _completionOrder.Enqueue(updateId);
+                        if (_completionOrder.Count > RecentUpdateLimit)
+                        {
+                            _completedUpdates.Remove(_completionOrder.Dequeue());
+                        }
+                    }
                 }
             }
             finally

@@ -130,6 +130,9 @@ public class WebhookTests
         try
         {
             Assert.Equal(HttpStatusCode.OK, await PostAsync(client, [Secret]));
+            Assert.Equal(1, loop.Invocations);
+            var next = UpdateJson.Replace("\"update_id\":1", "\"update_id\":2");
+            Assert.Equal(HttpStatusCode.OK, await PostAsync(client, [Secret], next));
             Assert.Equal(2, loop.Invocations);
         }
         finally
@@ -601,6 +604,44 @@ public class WebhookTests
         }
         finally
         {
+            await bot.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task Webhook_OnlySuppressesDuplicatesAfterSuccessfulDispatch()
+    {
+        using var api = new TestTelegramApi();
+        using var telegram = new HttpClient(api);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loop = new TestMessageLoop();
+        loop.Handler = (_, _, _) =>
+        {
+            if (loop.Invocations == 1)
+            {
+                return Task.FromException(new InvalidOperationException("Try again"));
+            }
+
+            started.TrySetResult();
+            return release.Task;
+        };
+        var bot = CreateBuilder(telegram, loop).WithWebhook(Url, Secret, listenUrl: null).Build();
+        await bot.Start();
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => bot.HandleUpdateAsync(CreateUpdate(1, 1)));
+            var first = bot.HandleUpdateAsync(CreateUpdate(1, 1));
+            await started.Task.WaitAsync(TestTimeout);
+            var duplicate = bot.HandleUpdateAsync(CreateUpdate(1, 1));
+            release.SetResult();
+            await Task.WhenAll(first, duplicate).WaitAsync(TestTimeout);
+            await bot.HandleUpdateAsync(CreateUpdate(1, 1));
+            Assert.Equal(2, loop.Invocations);
+        }
+        finally
+        {
+            release.TrySetResult();
             await bot.Stop();
         }
     }
