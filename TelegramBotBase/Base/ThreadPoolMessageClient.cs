@@ -20,12 +20,8 @@ public class ThreadPoolMessageClient : MessageClient
 {
 
     /// <summary>
-    ///    Indicates if all pending Telegram.Bot.Types.Updates should be thrown out before
-    //     start polling. If set to true Telegram.Bot.Polling.ReceiverOptions.AllowedUpdates
-    //     should be set to not null, otherwise Telegram.Bot.Polling.ReceiverOptions.AllowedUpdates
-    //     will effectively be set to receive all Telegram.Bot.Types.Updates.
+    ///     Gets or sets the number of worker threads for the thread pool.
     /// </summary>
-
     public int? ThreadPool_WorkerThreads { get; set; }
 
     public int? ThreadPool_IOThreads { get; set; }

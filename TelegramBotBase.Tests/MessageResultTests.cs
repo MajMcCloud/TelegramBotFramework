@@ -93,6 +93,18 @@ public class MessageResultTests
         Assert.Null(result.BotCommand);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChannelPostUsesChannelIdForBothResults(bool edited)
+    {
+        var post = new Message { Chat = new Chat { Id = -123, Type = ChatType.Channel } };
+        var update = edited ? new Update { EditedChannelPost = post } : new Update { ChannelPost = post };
+
+        Assert.Equal(-123, new UpdateResult(update, null).DeviceId);
+        Assert.Equal(-123, new MessageResult(update).DeviceId);
+    }
+
     private static MessageResult FromMessage(string text, params MessageEntity[] entities) =>
         new(new Update { Message = new Message { Text = text, Entities = entities } });
 
